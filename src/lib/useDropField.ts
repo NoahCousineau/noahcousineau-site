@@ -433,8 +433,20 @@ const TILT_WAKE = 0.06;
  * test is unchanged and still strict — the body must stay within about a
  * pixel of where it was for the WHOLE window, and never stray past `escape`
  * inside it — so nothing that is actually travelling can be caught by it;
- * gravity here would carry a moving body across the arena in this time. */
-const SETTLE_WATCHDOG_S = 0.9;
+ * gravity here would carry a moving body across the arena in this time.
+ *
+ * 0.9 -> 0.55 (2026-11-27). Noah: "work on making all the shapes in the page
+ * headers not jittery." Measured from before page load, the pile is
+ * perfectly still once it is down — zero movement over 26 to 37 seconds on
+ * every page — so there is no buzz at rest to remove. What there is is a
+ * long tail: bodies land, appear to stop, and then shuffle again, and on
+ * Valley Strong (eleven bodies, and a wide flat house landing last on top
+ * of them) the whole pile was still resolving nearly five seconds after the
+ * first one was released. This window is what ends that tail, and the same
+ * argument that took it from 1.5 to 0.9 takes it here: the test itself is
+ * unchanged and still strict, and half a second is still an age for
+ * anything actually travelling. */
+const SETTLE_WATCHDOG_S = 0.55;
 const SETTLE_DRIFT_FRACTION = 0.02;
 /** How far a body may WANDER inside a watchdog window and still count as
  *  having stayed put. Generous next to a buzz (a few px) and tiny next to

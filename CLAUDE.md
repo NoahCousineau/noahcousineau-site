@@ -80,6 +80,9 @@ npm run qa:motion        # Apple's motion sheet on first touch (even mid-load), 
 npm run qa:theme         # the rotating head's sprite sheet matches the active theme
 npm run qa:404           # the 404's clock lockup, and the away screen staying down on it
 npm run qa:objects       # each project page's mark loops, nudges, holds when grabbed, bar animates
+# qa/.settlejitter.mjs and qa/.firstcut.mjs (run directly) answer "is the
+# header jittery?" and "how soon does the mark start?" — both record from
+# BEFORE the page's own scripts, which is the only way to see the drop.
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and

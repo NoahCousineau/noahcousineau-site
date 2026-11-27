@@ -88,7 +88,22 @@ const LAST_HOLD_MS = 4200;
 /** One step of the rewind. */
 const REWIND_MS = 70;
 /** Between the object landing and its first cut. */
-const ENTER_DELAY_MS = 900;
+const ENTER_DELAY_MS = 250;
+/**
+ * The opening hold, on the first pass only.
+ *
+ * 2026-11-27, Noah: "let's make the icon animations start a little sooner
+ * now." Measured on a production build, the first cut landed 13.7s after
+ * the page began loading — and 3.5s of that was this component waiting
+ * after the object had already come to rest: 900ms of ENTER_DELAY and then
+ * the full 2600ms first hold. Shortening both takes that to 1.45s.
+ *
+ * Only the FIRST time round. `FIRST_HOLD_MS` is the loop's own rhythm —
+ * the beat of the whole object standing there before it goes again — and
+ * cutting that would speed up every cycle, which is not what was asked
+ * for.
+ */
+const OPENING_HOLD_MS = 1200;
 
 const stepped = (ms: number) => `steps(${Math.max(2, Math.round(ms / STEP_MS))}, end)`;
 
@@ -207,6 +222,8 @@ export function ObjectFrames({
   const anims = useRef<Animation[]>([]);
   /** Where we are in the cycle. Survives a pause. */
   const cursor = useRef(0);
+  /** Has the opening frame been held once? See OPENING_HOLD_MS. */
+  const opened = useRef(false);
   const pausedRef = useRef(paused);
   const cycle = useRef<Step[]>(buildCycle(frames.length, frameMs, strokes));
 
@@ -315,8 +332,16 @@ export function ObjectFrames({
       }
     }
 
+    /* The opening frame is held briefly the first time and for the full
+       beat on every pass after it — see OPENING_HOLD_MS. */
+    let hold = step.hold;
+    if (cursor.current % steps.length === 0) {
+      if (!opened.current) hold = OPENING_HOLD_MS;
+      opened.current = true;
+    }
+
     cursor.current = (cursor.current + 1) % steps.length;
-    timer.current = window.setTimeout(() => advanceRef.current(), step.hold);
+    timer.current = window.setTimeout(() => advanceRef.current(), hold);
   }, [burn, drawn, nudgeKind, runMove, stopAnims, strokes]);
 
   useEffect(() => {
