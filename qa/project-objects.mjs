@@ -18,12 +18,16 @@
  * is showing is read off the frame images' own opacity, and every change is
  * logged with its time.
  *
- *   LANDS     the header's mark plays its sequence on its own, without
- *             anyone touching it, once the object has come to rest
- *   RESTS     it finishes on `heroFrame` — the frame where the object is
- *             finished rather than mid-draw. For Sprouts, the one set that
- *             shrinks, that means the whole apple again and not the core
- *   REPLAYS   a click runs it again from the start
+ *   LANDS     the header's mark starts on its own, without anyone touching
+ *             it, once the object has come to rest
+ *   LOOPS     and keeps going round — forward through the frames, a rest on
+ *             the finished object, a quick stepped rewind, again. Noah:
+ *             "let's make them repeat and loop how they did before."
+ *   NUDGES    each cut lands with a small rigid move on the wrapper inside
+ *             the physics body — "the sprouts apple should shake a bit when
+ *             bitten just like we had it previously"
+ *   HOLDS     grabbing it freezes the frame it is on, and letting go starts
+ *             it again from there rather than from the beginning
  *   DRAWN     Valley Strong's house is uncovered stroke by stroke through a
  *             growing disc, not cut between stages, and every earlier
  *             stroke stays on screen
@@ -44,15 +48,21 @@ const CHROME =
    to fall and settle. On a dev server that is slow; this is a ceiling, not
    an expectation. */
 const LAND_TIMEOUT_MS = Number(process.env.LAND_MS || 75000);
+/* Must match ObjectFrames. */
+const FIRST_HOLD_MS = 2600;
+const LAST_HOLD_MS = 4200;
 
-/** slug -> [frame count, heroFrame, drawn?] — from src/lib/projectObjects.ts */
+/** slug -> [frames, frameMs, drawn?, nudges?] — from src/lib/projectObjects.ts.
+ *  `more-work` sets flourish "none" (its seven frames go by in a third of a
+ *  second, too fast for a nudge to land), and a drawn object is drawn rather
+ *  than nudged — so neither is expected to move its wrapper. */
 const PAGES = [
-  ["sprouts-farmers-market", 5, 1, false],
-  ["corita-art-center", 4, 4, false],
-  ["socal-earth", 4, 4, false],
-  ["cultural-olympiad-poster", 5, 5, false],
-  ["valley-strong-credit-union", 7, 7, true],
-  ["more-work", 7, 7, false],
+  ["sprouts-farmers-market", 5, 620, false, true],
+  ["corita-art-center", 4, 1500, false, true],
+  ["socal-earth", 4, 1500, false, true],
+  ["cultural-olympiad-poster", 5, 550, false, true],
+  ["valley-strong-credit-union", 7, 1600, true, false],
+  ["more-work", 7, 56, false, false],
 ];
 
 {
@@ -72,7 +82,7 @@ const PAGES = [
 /* Installed before the page's own scripts: samples which frame each object
    is showing, so nothing depends on this script polling fast enough. */
 const RECORDER = () => {
-  const log = { hero: [], bar: [] };
+  const log = { hero: [], bar: [], nudges: 0 };
   window.__frames = log;
   const read = (root) => {
     const imgs = [...root.querySelectorAll("img")];
@@ -87,7 +97,15 @@ const RECORDER = () => {
     const anims = [...document.querySelectorAll('img[src*="project-animations"]')];
     if (anims.length) {
       const bar = document.querySelector(".proj-bar-symbol");
-      const heroRoot = anims.find((a) => !bar || !bar.contains(a))?.parentElement;
+      const heroImg = anims.find((a) => !bar || !bar.contains(a));
+      const heroRoot = heroImg?.parentElement;
+      /* The nudge is applied to the wrapper the frames sit in, never to the
+         element the physics owns. A non-identity transform there is a move
+         this component made. */
+      if (heroRoot) {
+        const t = getComputedStyle(heroRoot).transform;
+        if (t && t !== "none" && t !== "matrix(1, 0, 0, 1, 0, 0)") log.nudges++;
+      }
       for (const [key, root] of [
         ["hero", heroRoot],
         ["bar", bar],
@@ -115,7 +133,8 @@ const fail = (slug, msg) => {
   failures++;
 };
 
-for (const [slug, frameCount, heroFrame, drawn] of PAGES) {
+for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
+  const before = failures;
   const page = await ctx.newPage();
   await page.goto(`${BASE}/${slug}`, { waitUntil: "domcontentloaded" });
 
@@ -131,23 +150,49 @@ for (const [slug, frameCount, heroFrame, drawn] of PAGES) {
     landed = false;
   }
   if (!landed) {
-    fail(slug, `the mark never played on landing (waited ${LAND_TIMEOUT_MS / 1000}s)`);
+    fail(slug, `the mark never started on its own (waited ${LAND_TIMEOUT_MS / 1000}s)`);
     await page.close();
     continue;
   }
 
-  /* Let the run finish. */
-  await page.waitForTimeout(frameCount * 1700 + 1500);
+  /* LOOPS — watch long enough for two full cycles. One cycle is the first
+     hold, the frames at their own pace, the long rest and the rewind. */
+  const cycleMs = FIRST_HOLD_MS + frameCount * frameMs + LAST_HOLD_MS + frameCount * 90;
+  await page.waitForTimeout(Math.min(cycleMs * 2.2 + 2000, 46000));
+
   const hero = await page.evaluate(() => window.__frames.hero);
   const clips = await page.evaluate(() => window.__frames.heroClips ?? []);
+  const nudgeFrames = await page.evaluate(() => window.__frames.nudges);
 
   const reached = Math.max(...hero.map((s) => s.top));
   if (reached < frameCount - 1)
     fail(slug, `only reached frame ${reached + 1} of ${frameCount}`);
 
-  const resting = hero[hero.length - 1].top + 1;
-  if (resting !== heroFrame)
-    fail(slug, `rested on frame ${resting}, expected heroFrame ${heroFrame}`);
+  /* A completed cycle is: reach the last frame, then come all the way back
+     to the first. Counted that way rather than as "climbed to the top",
+     because the flame's burn finale flares between the last two frames
+     several times a second — real, wanted, and indistinguishable from a
+     fresh climb if you only look for one. Measured: counting climbs gave
+     Cultural Olympiad 11 "runs" in a window that holds two cycles. */
+  let runs = 0;
+  let peaked = false;
+  for (const s2 of hero) {
+    if (s2.top === frameCount - 1) peaked = true;
+    else if (s2.top === 0 && peaked) {
+      runs++;
+      peaked = false;
+    }
+  }
+  if (runs < 2) fail(slug, `only ${runs} completed cycle(s) in ${Math.round((cycleMs * 2.2) / 1000)}s — it is not looping`);
+
+  /* ...and it rewinds rather than cutting back. */
+  const descends = hero.some((s, i) => i && s.top < hero[i - 1].top && hero[i - 1].top === frameCount - 1);
+  if (!descends) fail(slug, "no rewind after the finished frame");
+
+  if (nudges && nudgeFrames === 0)
+    fail(slug, "no nudge: the wrapper never moved");
+  if (!nudges && !drawn && nudgeFrames > 0)
+    fail(slug, `expected no nudge (flourish "none") but the wrapper moved on ${nudgeFrames} frames`);
 
   if (drawn) {
     const stacked = hero.some((s) => s.count > 1);
@@ -160,18 +205,27 @@ for (const [slug, frameCount, heroFrame, drawn] of PAGES) {
     if (multi) fail(slug, `${multi} samples had more than one frame visible — frames must CUT`);
   }
 
-  /* REPLAYS — a click runs it again. */
-  const before = (await page.evaluate(() => window.__frames.hero.length)) ?? 0;
-  await page.evaluate(() => {
+  /* HOLDS — grab it and it should stop dead on the frame it is showing. */
+  const box = await page.evaluate(() => {
     const bar = document.querySelector(".proj-bar-symbol");
-    const a = [...document.querySelectorAll('img[src*="project-animations"]')].find(
+    const img = [...document.querySelectorAll('img[src*="project-animations"]')].find(
       (x) => !bar || !bar.contains(x)
     );
-    a.parentElement.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    const r = img.parentElement.parentElement.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
-  await page.waitForTimeout(frameCount * 1700 + 1200);
-  const after = await page.evaluate(() => window.__frames.hero.length);
-  if (after <= before) fail(slug, "a click did not replay it");
+  await page.mouse.move(box.x, box.y);
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  const atGrab = await page.evaluate(() => window.__frames.hero.length);
+  await page.waitForTimeout(Math.max(4000, frameMs * 4));
+  const whileHeld = await page.evaluate(() => window.__frames.hero.length);
+  if (whileHeld !== atGrab)
+    fail(slug, `it kept playing while held (${whileHeld - atGrab} frame changes)`);
+  await page.mouse.up();
+  await page.waitForTimeout(Math.max(4000, frameMs * 4) + FIRST_HOLD_MS);
+  const afterRelease = await page.evaluate(() => window.__frames.hero.length);
+  if (afterRelease <= whileHeld) fail(slug, "it did not start again when released");
 
   /* BAR — plays when the strip arrives, and does not change size doing it. */
   const barBox = await page.evaluate(() => {
@@ -185,7 +239,7 @@ for (const [slug, frameCount, heroFrame, drawn] of PAGES) {
   });
   if (!barBox) fail(slug, "no symbol in the sticky bar");
   else {
-    await page.waitForTimeout(frameCount * 1700 + 1200);
+    await page.waitForTimeout(FIRST_HOLD_MS + frameCount * frameMs + 1500);
     const bar = await page.evaluate(() => window.__frames.bar);
     if (!bar.some((s) => s.top > 0)) fail(slug, "the bar symbol never animated");
     const now = await page.evaluate(() => {
@@ -196,8 +250,11 @@ for (const [slug, frameCount, heroFrame, drawn] of PAGES) {
       fail(slug, `the bar symbol resized while playing: ${barBox.w}x${barBox.h} -> ${now.w}x${now.h}`);
   }
 
-  if (!failures) console.log(`  ${slug.padEnd(27)} lands, rests on ${heroFrame}, replays, bar animates`);
-  else console.log(`  ${slug.padEnd(27)} checked`);
+  if (failures === before) {
+    console.log(`  ${slug.padEnd(27)} loops (${runs} cycles), ${nudges ? "nudges, " : ""}holds when grabbed, bar animates`);
+  } else {
+    console.log(`  ${slug.padEnd(27)} checked`);
+  }
   await page.close();
 }
 
@@ -207,4 +264,4 @@ if (failures) {
   console.log(`\n${failures} problem${failures === 1 ? "" : "s"}.\n`);
   process.exit(1);
 }
-console.log("\nEvery project's mark plays on landing, rests right, and replays.\n");
+console.log("\nEvery project's mark loops, nudges, and holds still when grabbed.\n");

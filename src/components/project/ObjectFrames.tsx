@@ -5,6 +5,15 @@ import Image from "next/image";
 import type { ProjectObject } from "@/lib/projectObjects";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { IMAGE_QUALITY } from "./ProjectGroup";
+import {
+  FINALES,
+  FLOURISHES,
+  STEP_MS,
+  burnPattern,
+  poseTransform,
+  type Move,
+} from "@/components/home/objectFlourishes";
+import type { Ground } from "@/lib/useThrowable";
 
 /**
  * A project's own object, playing its frames, on the project's own page.
@@ -12,48 +21,66 @@ import { IMAGE_QUALITY } from "./ProjectGroup";
  * 2026-11-27, Noah: "I want the little animations that we made, like the
  * apple being eaten or the heart growing, to be moved into the
  * corresponding project pages... They should replace the still versions."
- * And on how it should behave: "have it play when landing, then have it
- * loop again if the user clicks on it."
  *
- * WHY NOT ProjectFrameAnimation. That component owns a full physics body
- * through `useThrowable` so the object can be thrown around its grid tile.
- * Both places this one is used already have their own arrangement — the
- * header's object is a body in `useDropField`, and the bar's symbol does
- * not move at all — so mounting that one would put two systems on the same
- * element's transform, and the physics rewrites it every frame. This plays
- * frames and nothing else.
+ * IT LOOPS, as it did in the home grid. Noah, having first seen it play
+ * once and then wait for a click: "Instead of having these something the
+ * user has to click on, let's make them repeat and loop how they did
+ * before." So the cycle is the grid's: hold on frame 1, play through, rest
+ * a good while on the finished object, rewind in quick steps, go again.
  *
- * WHERE IT COMES TO REST is `heroFrame`, which already means "the frame
- * where the object is finished rather than mid-draw". For five of the six
- * objects that is the last frame, so the run simply ends there. Sprouts is
- * the one set that SHRINKS — the apple is eaten from whole (frame 1) down
- * to a core — so its `heroFrame` is 1 and the run ends by snapping back to
- * the whole apple, which is the stop-motion reset the home grid does too,
- * and leaves the page's mark looking like an apple rather than a core.
+ * IT HOLDS STILL WHILE IT IS BEING DRAGGED. "When someone clicks to drag,
+ * pause the animation on the frame they are currently selecting and startup
+ * the animation again when they release." The drop field reports the grab
+ * through its `onHoldChange`; `paused` freezes the cursor wherever it got
+ * to, and releasing carries on from the next step rather than restarting.
  *
- * DRAWN, NOT STAGED, where the artwork is a line. Valley Strong's house is
- * built stroke by stroke and Noah rejected it appearing in stages, so each
- * new frame of an object with `strokes` is uncovered through a disc growing
- * from the point that stroke starts — the same measured reveal the home
- * grid uses (tools/project-animations/stroke_reveals.py), done here with a
- * plain `clip-path: circle()` since there is no throw to work around.
+ * AND IT NUDGES. "We're missing the little bits of extra motion that we
+ * previously had... the sprouts apple should shake a bit when bitten just
+ * like we had it previously." Those are the moves in objectFlourishes.ts,
+ * reused here unchanged rather than rewritten: the apple shakes off a bite,
+ * the heart hops, the sun turns and holds a last twist, the flame sways and
+ * then keeps burning.
  *
- * EVERY FRAME IS IN THE DOM AT ONCE, stacked and all but one transparent,
- * for the reason the grid does it: a frame that is fetched when it is due
- * arrives late, and an animation that stalls reads as broken.
+ * WHY NOT ProjectFrameAnimation, which has all of this already: it owns a
+ * full physics body through `useThrowable` so the object can be thrown
+ * around a grid tile. Here the object is already a body in `useDropField`,
+ * and mounting that one would put two systems on the same element's
+ * transform, which the physics rewrites every frame. This plays frames.
+ *
+ * THE NUDGE GOES ON AN INNER WRAPPER, never on the element the physics
+ * owns — the same rule ProjectFrameAnimation follows, for the same reason.
+ *
+ * ABOUT ITS OWN BASE. The home grid poses each object against the real
+ * direction of gravity, because a thrown object can come to rest on its
+ * side. `useDropField` publishes no such ground, so the poses here are
+ * written in the object's OWN frame: it rocks about the bottom centre of
+ * its artwork box. Inside a body the physics has already rotated, that is
+ * the object's own down — right while it stands roughly upright, and off by
+ * the body's lean when it does not. At two or three degrees of nudge that
+ * is not a difference anyone can see, and it keeps `poseTransform` shared
+ * rather than forked.
  */
 
 /** A frame of a `strokes` object is drawn on over this long, at most. */
 const STROKE_MS = 620;
+/** Frame 1, whole, before the first change of each loop. */
+const FIRST_HOLD_MS = 2600;
+/** The finished object, before it goes round again. */
+const LAST_HOLD_MS = 4200;
+/** One step of the rewind. */
+const REWIND_MS = 70;
+/** Between the object landing and its first cut. */
+const ENTER_DELAY_MS = 900;
+
+const stepped = (ms: number) => `steps(${Math.max(2, Math.round(ms / STEP_MS))}, end)`;
 
 /**
  * A stroke's reveal disc, as a `clip-path: circle()`.
  *
  * `strokes` are measured in the ARTWORK's own canvas pixels (700 wide),
- * which are not the pixels this element is rendered at — the header draws
- * the object at whatever fraction of the arena its spec asks for. Position
- * is easy: a percentage there resolves against the box's own width and
- * height. A percentage RADIUS does not; CSS resolves it against
+ * which are not the pixels this element is rendered at. Position is easy: a
+ * percentage there resolves against the box's own width and height. A
+ * percentage RADIUS does not; CSS resolves it against
  * `sqrt(w² + h²) / sqrt(2)`. Since the box always has the artwork's own
  * aspect ratio, that factor is a constant of the artwork and the radius can
  * be converted here, once, with no measuring at runtime.
@@ -72,183 +99,255 @@ function discFor(
   ).toFixed(2)}% ${((stroke.y / height) * 100).toFixed(2)}%)`;
 }
 
+/** One step of the cycle: which frame to show, and how long to hold it. */
+type Step = { frame: number; hold: number; nudge: boolean; finale: boolean };
+
+function buildCycle(frameCount: number, frameMs: number): Step[] {
+  const steps: Step[] = [{ frame: 0, hold: FIRST_HOLD_MS, nudge: false, finale: false }];
+  for (let i = 1; i < frameCount; i++) {
+    const last = i === frameCount - 1;
+    steps.push({ frame: i, hold: last ? LAST_HOLD_MS : frameMs, nudge: true, finale: last });
+  }
+  /* Backwards in quick whole steps — a rewind, like the grid's. */
+  for (let i = frameCount - 2; i >= 0; i--)
+    steps.push({ frame: i, hold: REWIND_MS, nudge: false, finale: false });
+  return steps;
+}
+
 export function ObjectFrames({
   object,
-  /** Changes to this value play the sequence. Starts unplayed at 0. */
-  playToken,
+  /** Hold still on the current frame — the reader is dragging it. */
+  paused = false,
+  /** Nothing runs until this is true (the object has landed, the bar has
+   *  arrived). Frame 1 shows in the meantime. */
+  playing = true,
   className = "",
   style,
-  /** Replay when pressed. */
-  interactive = true,
-  /**
-   * Announce it to assistive tech and put it in the tab order.
-   *
-   * Separate from `interactive` because of where this gets mounted. The
-   * header's drop field is decorative and every body in it sits inside an
-   * `aria-hidden` wrapper; a focusable `role="button"` in there would be
-   * reachable by keyboard yet invisible to a screen reader, which is worse
-   * than not being focusable at all. A mouse can still replay it.
-   */
-  focusable = true,
-  label = "Play this project's animation again",
 }: {
   object: ProjectObject;
-  playToken: number;
+  paused?: boolean;
+  playing?: boolean;
   className?: string;
   style?: React.CSSProperties;
-  interactive?: boolean;
-  focusable?: boolean;
-  label?: string;
 }) {
   const { frames, width, height, heroFrame, strokes } = object;
   const drawn = !!strokes;
-  const frameMs = object.frameMs ?? 420;
+  const frameMs = object.frameMs ?? 1600;
+  const nudgeKind = drawn || object.flourish === "none" ? null : (object.flourish ?? "rock");
   const reduced = useReducedMotion();
 
-  /** Index of the frame on show. */
   const [shown, setShown] = useState(0);
   /** How far the current frame has been drawn on, 0..1. Only for `strokes`. */
   const [reveal, setReveal] = useState(1);
-  const timers = useRef<number[]>([]);
-  const raf = useRef(0);
 
-  const clear = useCallback(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
+  const rockRef = useRef<HTMLDivElement>(null);
+  const imgRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const timer = useRef(0);
+  const raf = useRef(0);
+  const anims = useRef<Animation[]>([]);
+  /** Where we are in the cycle. Survives a pause. */
+  const cursor = useRef(0);
+  const pausedRef = useRef(paused);
+  const cycle = useRef<Step[]>(buildCycle(frames.length, frameMs));
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
+  useEffect(() => {
+    cycle.current = buildCycle(frames.length, frameMs);
+  }, [frames.length, frameMs]);
+
+  const stopAnims = useCallback(() => {
+    anims.current.forEach((a) => a.cancel());
+    anims.current = [];
+  }, []);
+
+  /* The object's own ground: it rocks about the bottom centre of its box,
+     with gravity straight down in its own frame. See the note at the top. */
+  const groundOf = (el: HTMLElement): Ground => ({
+    pivot: { x: el.offsetWidth / 2, y: el.offsetHeight / 2 },
+    contact: { x: el.offsetWidth / 2, y: el.offsetHeight },
+    downDeg: 90,
+  });
+
+  const runMove = useCallback((move: Move, hold: boolean, dir: number) => {
+    const el = rockRef.current;
+    if (!el || typeof el.animate !== "function") return;
+    const w = el.offsetWidth;
+    if (!w) return;
+    const g = groundOf(el);
+    el.style.transformOrigin = `${g.contact.x}px ${g.contact.y}px`;
+    anims.current.push(
+      el.animate(
+        move.poses.map((p) => ({
+          transform: poseTransform(p, g, w, dir),
+          offset: p.offset ?? null,
+          easing: "ease-in-out",
+        })),
+        { duration: move.ms, easing: stepped(move.ms), fill: hold ? "forwards" : "none" }
+      )
+    );
+  }, []);
+
+  /* The finished flame, kept alive: a stepped boil on the wrapper plus
+     flares that swap the previous photograph in for a step or two. Both on
+     one timing so they stay in step, repeating until the rewind. */
+  const burn = useCallback(() => {
+    const el = rockRef.current;
+    const top = imgRefs.current[frames.length - 1];
+    const under = imgRefs.current[frames.length - 2];
+    if (!el || !top || typeof el.animate !== "function") return;
+    const w = el.offsetWidth;
+    if (!w) return;
+    const g = groundOf(el);
+    const { poses, flares } = burnPattern();
+    const n = poses.length - 1;
+    const timing = { duration: n * STEP_MS, iterations: Infinity, easing: `steps(${n}, end)` };
+    el.style.transformOrigin = `${g.contact.x}px ${g.contact.y}px`;
+    anims.current.push(
+      el.animate(poses.map((p) => ({ transform: poseTransform(p, g, w, 1) })), timing),
+      top.animate(flares.map((f) => ({ opacity: f ? 0 : 1 })), timing),
+      ...(under ? [under.animate(flares.map((f) => ({ opacity: f ? 1 : 0 })), timing)] : [])
+    );
+  }, [frames.length]);
+
+  /* The cycle, one step at a time. A self-rescheduling timer rather than a
+     list booked up front, so a pause simply stops booking the next one.
+
+     It books the next step through a ref rather than naming itself: a
+     useCallback cannot reference the const it is being assigned to, and
+     reaching for it anyway is a use-before-declaration that lint rejects
+     and that would capture a stale closure the first time the deps
+     changed. */
+  const advanceRef = useRef<() => void>(() => {});
+  const advance = useCallback(() => {
+    if (pausedRef.current) return;
+    const steps = cycle.current;
+    const step = steps[cursor.current % steps.length];
+    setShown(step.frame);
+
+    stopAnims();
+    if (drawn && step.nudge && strokes?.[step.frame]) {
+      /* Uncover this stroke rather than cutting to it. */
+      setReveal(0);
+      const start = performance.now();
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - start) / STROKE_MS);
+        setReveal(p);
+        if (p < 1 && !pausedRef.current) raf.current = requestAnimationFrame(tick);
+      };
+      raf.current = requestAnimationFrame(tick);
+    } else {
+      setReveal(1);
+      if (step.nudge && nudgeKind) {
+        const finale = step.finale ? FINALES[nudgeKind] : undefined;
+        if (finale === "burn") {
+          runMove(FLOURISHES[nudgeKind], false, 1);
+          burn();
+        } else if (finale) {
+          runMove(finale, true, 1);
+        } else {
+          /* Mirrored on alternate frames so it is not the same twitch every
+             time — the grid's own trick. */
+          runMove(FLOURISHES[nudgeKind], false, step.frame % 2 ? -1 : 1);
+        }
+      }
+    }
+
+    cursor.current = (cursor.current + 1) % steps.length;
+    timer.current = window.setTimeout(() => advanceRef.current(), step.hold);
+  }, [burn, drawn, nudgeKind, runMove, stopAnims, strokes]);
+
+  useEffect(() => {
+    advanceRef.current = advance;
+  }, [advance]);
+
+  const halt = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = 0;
     if (raf.current) cancelAnimationFrame(raf.current);
     raf.current = 0;
   }, []);
 
-  const play = useCallback(() => {
-    clear();
-    /* Reduced motion keeps the object but not the performance: it stands
-       on its finished frame, whole, and never animates itself there. */
+  /* Start, stop, resume.
+     - Reduced motion: stand on the finished frame, never animate.
+     - Paused: leave the frame where it is and pause the nudges too, so the
+       object freezes rather than drifting on under the reader's hand.
+     - Otherwise: run the cycle from wherever the cursor got to.
+     Kicked off from a timer so the first frame is not written to state
+     synchronously inside the effect (react-hooks, cascading renders). */
+  useEffect(() => {
     if (reduced) {
-      setShown(heroFrame - 1);
-      setReveal(1);
+      halt();
+      stopAnims();
+      const id = window.setTimeout(() => {
+        setShown(heroFrame - 1);
+        setReveal(1);
+      }, 0);
+      return () => window.clearTimeout(id);
+    }
+    if (!playing) return;
+    if (paused) {
+      halt();
+      anims.current.forEach((a) => a.pause());
       return;
     }
-    setShown(0);
-    setReveal(1);
+    anims.current.forEach((a) => a.play());
+    const id = window.setTimeout(advance, cursor.current === 0 ? ENTER_DELAY_MS : 0);
+    return () => {
+      window.clearTimeout(id);
+      halt();
+    };
+  }, [advance, halt, heroFrame, paused, playing, reduced, stopAnims]);
 
-    let t = 0;
-    for (let i = 1; i < frames.length; i++) {
-      t += frameMs;
-      timers.current.push(
-        window.setTimeout(() => {
-          setShown(i);
-          if (!drawn) return;
-          /* Grow the disc over this frame's own stroke rather than cutting
-             to it. */
-          setReveal(0);
-          const start = performance.now();
-          const tick = (now: number) => {
-            const p = Math.min(1, (now - start) / STROKE_MS);
-            setReveal(p);
-            if (p < 1) raf.current = requestAnimationFrame(tick);
-          };
-          raf.current = requestAnimationFrame(tick);
-        }, t)
-      );
-    }
-    /* Settle on the finished frame. A no-op for the five objects that grow
-       into their last frame; the rewind to a whole apple for Sprouts. */
-    if (heroFrame - 1 !== frames.length - 1) {
-      t += frameMs;
-      timers.current.push(
-        window.setTimeout(() => {
-          setShown(heroFrame - 1);
-          setReveal(1);
-        }, t)
-      );
-    }
-  }, [clear, drawn, frameMs, frames.length, heroFrame, reduced]);
-
-  /* `playToken` of 0 means nothing has asked yet — the object sits on its
-     first frame while it is still falling.
-
-     Started from a timer rather than called straight from the effect:
-     `play` writes state on its first line to reset to frame 1, and setting
-     state synchronously inside an effect is what this project's lint config
-     rejects (react-hooks, cascading renders). The run is timer-driven from
-     its second frame onwards regardless, so starting it on one costs
-     nothing and the reset lands in its own commit. */
-  useEffect(() => {
-    if (playToken <= 0) return;
-    const id = window.setTimeout(play, 0);
-    return () => window.clearTimeout(id);
-  }, [playToken, play]);
-
-  useEffect(() => clear, [clear]);
-
-  /* A press replays it, but this element is also the thing being dragged
-     around the header. A drag ends in a click too, so the press is only a
-     press if the pointer barely moved. */
-  const down = useRef<{ x: number; y: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent) => {
-    down.current = { x: e.clientX, y: e.clientY };
-  };
-  const onClick = (e: React.MouseEvent) => {
-    if (!interactive) return;
-    const from = down.current;
-    down.current = null;
-    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
-    e.preventDefault();
-    e.stopPropagation();
-    play();
-  };
-
-  const pressProps = interactive ? { onPointerDown, onClick } : {};
-  const a11yProps =
-    interactive && focusable
-      ? {
-          onKeyDown: (e: React.KeyboardEvent) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              play();
-            }
-          },
-          role: "button" as const,
-          tabIndex: 0,
-          "aria-label": label,
-        }
-      : { "aria-hidden": true as const };
+  useEffect(
+    () => () => {
+      halt();
+      stopAnims();
+    },
+    [halt, stopAnims]
+  );
 
   return (
     <div
       className={`relative ${className}`}
       style={{ aspectRatio: `${width}/${height}`, ...style }}
-      {...pressProps}
-      {...a11yProps}
+      aria-hidden
     >
-      {frames.map((src, i) => (
-        <Image
-          key={src}
-          src={src}
-          alt=""
-          fill
-          sizes="30vw"
-          quality={IMAGE_QUALITY}
-          draggable={false}
-          className="object-contain pointer-events-none select-none"
-          style={{
-            /* A DRAWN object stacks: every frame so far stays on screen and
-               the newest is uncovered through its growing disc, so the line
-               appears to be drawn onto the picture already there.
-               Everything else CUTS: exactly one frame is visible. Stacking
-               those would ruin the one set that shrinks — the whole apple
-               of frame 1 would show around the edges of the eaten one and
-               it would never read as bitten. */
-            opacity: (drawn ? i <= shown : i === shown) ? 1 : 0,
-            clipPath:
-              drawn && i === shown && reveal < 1 && strokes?.[i]
-                ? discFor(strokes[i]!, width, height, reveal)
-                : undefined,
-          }}
-          priority={i === 0 || i === heroFrame - 1}
-        />
-      ))}
+      {/* The nudge lives here, inside whatever the physics is doing to the
+          element above. */}
+      <div ref={rockRef} className="absolute inset-0">
+        {frames.map((src, i) => (
+          <Image
+            key={src}
+            ref={(el) => {
+              imgRefs.current[i] = el;
+            }}
+            src={src}
+            alt=""
+            fill
+            sizes="30vw"
+            quality={IMAGE_QUALITY}
+            draggable={false}
+            className="object-contain pointer-events-none select-none"
+            style={{
+              /* A DRAWN object stacks: every frame so far stays on screen
+                 and the newest is uncovered through its growing disc, so
+                 the line appears to be drawn onto the picture already
+                 there. Everything else CUTS: exactly one frame is visible.
+                 Stacking those would ruin the one set that shrinks — the
+                 whole apple of frame 1 would show around the edges of the
+                 eaten one and it would never read as bitten. */
+              opacity: (drawn ? i <= shown : i === shown) ? 1 : 0,
+              clipPath:
+                drawn && i === shown && reveal < 1 && strokes?.[i]
+                  ? discFor(strokes[i]!, width, height, reveal)
+                  : undefined,
+            }}
+            priority={i === 0 || i === heroFrame - 1}
+          />
+        ))}
+      </div>
     </div>
   );
 }

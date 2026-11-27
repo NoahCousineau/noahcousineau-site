@@ -508,6 +508,7 @@ export function useDropField({
   tilt = false,
   draggable = true,
   onRest,
+  onHoldChange,
 }: {
   arenaRef: React.RefObject<HTMLElement | null>;
   specs: DropSpec[];
@@ -528,6 +529,16 @@ export function useDropField({
    * about it being tidy.
    */
   onRest?: (index: number) => void;
+  /**
+   * Fired when a body is picked up (true) and put down again (false).
+   *
+   * Added 2026-11-27 so the project header's mark can hold still while it
+   * is being dragged — Noah: "When someone clicks to drag, pause the
+   * animation on the frame they are currently selecting and startup the
+   * animation again when they release." Only fires where dragging is on;
+   * on a phone the tilt is the interaction and nothing is ever held.
+   */
+  onHoldChange?: (index: number, held: boolean) => void;
   /** Take the gravity direction from the device's own orientation — see
    *  the TILT note below. Phones only. */
   tilt?: boolean;
@@ -588,9 +599,11 @@ export function useDropField({
      unsafe under a re-render React throws away. `useRef(onRest)` already
      seeds it, so the first value is right before any effect runs. */
   const onRestRef = useRef(onRest);
+  const onHoldRef = useRef(onHoldChange);
   useEffect(() => {
     onRestRef.current = onRest;
-  }, [onRest]);
+    onHoldRef.current = onHoldChange;
+  }, [onRest, onHoldChange]);
 
   const specKey = specs.map((s) => `${s.src ?? "disc"}:${s.width}:${s.x}`).join("|");
   useEffect(() => {
@@ -1519,6 +1532,7 @@ export function useDropField({
       b.asleep = false;
       b.vx = 0;
       b.vy = 0;
+      onHoldRef.current?.(idx, true);
       grabs.set(e.pointerId, {
         body: b,
         ox: b.x - p.x,
@@ -1567,6 +1581,10 @@ export function useDropField({
       grabs.delete(e.pointerId);
       g.body.held = false;
       g.body.asleep = false;
+      {
+        const i = bodies.current.indexOf(g.body);
+        if (i >= 0) onHoldRef.current?.(i, false);
+      }
       const s = g.samples;
       if (g.moved && s.length >= 2) {
         const first = s[0];

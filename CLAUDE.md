@@ -79,7 +79,7 @@ npm run qa:assets        # every image decodes on every project page (needs dev/
 npm run qa:motion        # Apple's motion sheet on first touch (even mid-load), tilt on from load, objects move
 npm run qa:theme         # the rotating head's sprite sheet matches the active theme
 npm run qa:404           # the 404's clock lockup, and the away screen staying down on it
-npm run qa:objects       # each project page's mark plays on landing, rests right, replays, bar animates
+npm run qa:objects       # each project page's mark loops, nudges, holds when grabbed, bar animates
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and
@@ -129,17 +129,22 @@ the home grid at all. Each one now plays in its own page's header, in place
 of the still frame that used to sit there — `components/project/ObjectFrames.tsx`,
 which plays frames and nothing else, because the header's object is already a
 physics body in `useDropField` and `ProjectFrameAnimation` brings its own.
-It plays once as the object lands (`onRest` on the drop field) and again on a
-click, and rests on `heroFrame`. The same component animates the little
-symbol in the sticky bar, which plays as the bar fades in.
+It starts as the object lands (`onRest` on the drop field) and then LOOPS,
+the way the home grid did: hold on frame 1, play through, rest on the
+finished object, quick stepped rewind, again. Grabbing it freezes the frame
+it is on and letting go carries on from there (`onHoldChange`). Each cut
+lands with the same small rigid nudge the grid used — the moves in
+`components/home/objectFlourishes.ts`, reused rather than rewritten, with
+the one difference that they are posed about the object's own base instead
+of against real gravity, since the drop field publishes no ground. The same
+component animates the little symbol in the sticky bar, which starts when
+the bar fades in and never pauses, as nothing there is draggable.
 
 `ProjectFrameAnimation.tsx` — the throwable, self-looping version — is no
 longer mounted anywhere. It is kept rather than deleted: nothing imports it,
-so it costs nothing in the bundle, and it is the only implementation of the
-per-frame nudges. The notes below describe IT and the shared data in
-`lib/projectObjects.ts`; the frames, paces and strokes still apply to the
-project pages, the flourishes do not (`ObjectFrames` plays frames without
-them).
+so it costs nothing in the bundle. The notes below describe IT and the
+shared data in `lib/projectObjects.ts`; frames, paces, strokes and
+flourishes all still apply, since `ObjectFrames` reuses the same tables.
 
 Each plays at its own pace (`frameMs` in
 `lib/projectObjects.ts`: the apple eaten in ~2s, the ampersand in a third of

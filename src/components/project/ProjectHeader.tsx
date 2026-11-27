@@ -381,21 +381,31 @@ export default function ProjectHeader({
     pageReadyServerSnapshot
   );
 
-  /* THE MARK PLAYS ITSELF AS IT ARRIVES (2026-11-27). Noah moved the home
-   * grid's frame animations onto the project pages — "the animated green
-   * apple should replace the static green apple" — and asked for them to
-   * "play when landing, then loop again if the user clicks on it."
+  /* THE MARK STARTS WHEN IT LANDS, THEN LOOPS (2026-11-27). Noah moved the
+   * home grid's frame animations onto the project pages — "the animated
+   * green apple should replace the static green apple" — and, after seeing
+   * a first pass that played once and then waited for a click: "let's make
+   * them repeat and loop how they did before. When someone clicks to drag,
+   * pause the animation on the frame they are currently selecting and
+   * startup the animation again when they release."
    *
-   * Landing is a physics event, not a schedule: how long a body takes to
-   * settle depends on where it bounced. `onRest` fires the first time a
-   * body stops, and the hero is the last spec in the list (see buildSpecs),
-   * so this watches that one index. The token is a counter rather than a
-   * boolean so a click can replay by bumping it again. */
+   * So there are two signals, and the drop field is the only thing that
+   * knows either. Landing is a physics event, not a schedule — how long a
+   * body takes to settle depends on where it bounced — and the grab is the
+   * field's own pointer handling. The hero is the last spec in the list
+   * (see buildSpecs), so both watch that one index. */
   const heroIndex = iconSrc ? liveSpecs.length - 1 : -1;
-  const [playToken, setPlayToken] = useState(0);
+  const [landed, setLanded] = useState(false);
+  const [heldByReader, setHeldByReader] = useState(false);
   const onRest = useCallback(
     (i: number) => {
-      if (i === heroIndex) setPlayToken((n) => n + 1);
+      if (i === heroIndex) setLanded(true);
+    },
+    [heroIndex]
+  );
+  const onHoldChange = useCallback(
+    (i: number, held: boolean) => {
+      if (i === heroIndex) setHeldByReader(held);
     },
     [heroIndex]
   );
@@ -404,6 +414,7 @@ export default function ProjectHeader({
     arenaRef,
     specs: liveSpecs,
     onRest,
+    onHoldChange,
     armDelay: reduced ? 0 : DROP_DELAY_MS,
     dropFrom: reduced ? 0.02 : 0.45,
     enabled: revealed,
@@ -462,9 +473,9 @@ export default function ProjectHeader({
             {i === heroIndex && object ? (
               <ObjectFrames
                 object={object}
-                playToken={playToken}
+                playing={landed}
+                paused={heldByReader}
                 className={`w-full h-full${spec.invertOnDark ? " invert-on-dark" : ""}`}
-                focusable={false}
               />
             ) : (
               spec.src && (

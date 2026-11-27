@@ -60,13 +60,46 @@ const CELLS: Cell[] = [
   { slug: "other", line1: "more", line2: "work", disciplines: "artwork · commentary · visual identity", isIndex: true, href: "/more-work" },
 ];
 
-// artboard coords — make columns 918u wide, symmetrical around divider
+// artboard coords — the divider sits just off centre at 956..962
 const DIVIDER_X = 956;
 const CELL_WIDTH = 918;
-const LEFT_X = DIVIDER_X - CELL_WIDTH;  // 38 (positions left cell to end at divider)
+
+/*
+ * THE CELLS REACH THE WINDOW'S EDGES (2026-11-27).
+ *
+ * Noah, now that the tiles play video: "please make sure they extend to the
+ * full width of the browser. You can crop off parts of the video, but don't
+ * stretch to fit. For example, the Sprouts video currently has some space on
+ * the left side."
+ *
+ * That space was the grid's own side margin. The cells used to be 918 units
+ * wide inside a 1920 artboard, leaving 38 units of paper down the left and
+ * 40 down the right — about 28px each at a 1440 window — while the
+ * horizontal rules already ran edge to edge. With nothing but white in the
+ * cells that read as a margin; with a photograph of Times Square in them it
+ * reads as the video failing to reach the side of the screen.
+ *
+ * No viewport units needed: `.artboard` stopped capping its own width, so
+ * the artboard IS the window and unit 0 is its left edge (measured: at a
+ * 1440 window, 918u renders 689px, so --u is 0.7505 and 1920u is 1441px).
+ * The two cells simply meet the divider instead of stopping short of it.
+ *
+ * Nothing stretches. The video is still `object-cover`, so a wider cell
+ * shows MORE of the frame and crops a little less; it is never scaled
+ * unevenly.
+ */
+const LEFT_X = 0;
 const RIGHT_X = DIVIDER_X + 6;  // divider is 6u wide, right cell starts after it
-const LEFT_W = CELL_WIDTH;  // 918u
-const RIGHT_W = CELL_WIDTH;  // 918u (same width as left)
+const LEFT_W = DIVIDER_X;       // 956u — window edge to the divider
+const RIGHT_W = 1920 - RIGHT_X; // 958u — divider to the window edge
+
+/* THE WHITE BOX KEEPS THE SIZE IT ALREADY HAD, and stays a fixed number of
+   units rather than a fraction of the cell. The two cells now differ by 2
+   units (the divider is 1u off centre), and a fraction of each would make
+   the two boxes differ by that much too — Noah: "This white box should be
+   the same size for each grid space." 0.8 of the OLD 918-unit cell is the
+   box that is on the page today, so this changes nothing about it. */
+const BOX_W_UNITS = CELL_WIDTH * 0.8;  // 734.4u
 
 // EVEN row heights: 3 rows. All y-values below are LOCAL to this Stage
 // (start at 0), NOT the master artboard's absolute y.
@@ -132,10 +165,42 @@ const PHONE_TITLE_SCALE = 1.5;
  * stays on one line, which `whitespace-nowrap` would otherwise have forced
  * out of the box. */
 const PHONE_SUB_SCALE = 1.5 * 1.25;
-const PHONE_BOX_W_FRAC = 1;
-/** A little more air under the rule that caps each cell than at the sides. */
-const PHONE_BOX_PAD = 30;
-const PHONE_BOX_PAD_TOP = 44;
+
+/*
+ * A CARD IN THE MIDDLE OF THE TILE, NOT A LID ON IT (2026-11-27).
+ *
+ * Noah: "for the homepage on mobile, let's make sure that the white boxes
+ * that contain the project title are smaller and centered within the
+ * corresponding grid space." This supersedes the earlier "scoot the project
+ * title and subcopy up closer to the top left of the grid space", which was
+ * written when the tile behind the box was empty white; now a video plays
+ * there and a full-width box at the top covers most of it.
+ *
+ * THE WIDTH IS MEASURED, NOT CHOSEN. The disciplines line is
+ * `whitespace-nowrap` and the title must not wrap to three lines, so the
+ * text column has a hard minimum. Measured off the real rendered DOM at the
+ * phone artboard, in phone units:
+ *
+ *     olympiad poster     749.6   <- widest title line
+ *     farmers market      709.2
+ *     valley strong       583.0
+ *     visual identity · brand strategy · web design   687.3  <- widest sub
+ *
+ * Note which one is widest. The note that used to sit here named "farmers
+ * market" at 709 as the widest title and sized the column to 900, so the
+ * error never showed; sizing a tighter box to 709 would have silently
+ * wrapped Cultural Olympiad.
+ *
+ * The air on top of the measurement is not decoration. At 18 units the
+ * built page left "olympiad poster" 7.5px clear of its column — true, but
+ * one Typekit failure or font update from wrapping to three lines, which
+ * is the exact bug this note exists to prevent. 34 units doubles the
+ * margin and costs 6px of box width on a 375 phone.
+ */
+const PHONE_TEXT_MAX_U = 750;
+const PHONE_BOX_PAD = 26;
+const PHONE_BOX_PAD_TOP = 26;
+const PHONE_BOX_W = PHONE_TEXT_MAX_U + PHONE_BOX_PAD * 2 + 34;  // 836u of the 960u cell
 
 /**
  * The tile's video.
@@ -247,7 +312,7 @@ function Cell({ cell, widthUnits, heightUnits, phone }: { cell: Cell; widthUnits
      of what putting the work on the home page is for. Height follows the
      type instead, so the box is a caption over the video rather than a
      lid on it. */
-  const BOX_WIDTH = widthUnits * (phone ? PHONE_BOX_W_FRAC : 0.8);
+  const BOX_WIDTH = phone ? PHONE_BOX_W : BOX_W_UNITS;
   const BOX_HEIGHT = heightUnits * 0.6;
   const BOX_PAD = phone ? PHONE_BOX_PAD : 30;
   const BOX_PAD_TOP = phone ? PHONE_BOX_PAD_TOP : 30;
@@ -272,12 +337,12 @@ function Cell({ cell, widthUnits, heightUnits, phone }: { cell: Cell; widthUnits
       {loop && (
         <TileVideo loop={loop} phone={phone} reduced={reduced} hovered={hovered} />
       )}
-      {/* Title + disciplines, in a white box centred in the cell, the type
-          left-aligned inside it. TOP-LEFT ON A PHONE — "scoot the project
-          title and subcopy up closer to the top left of the grid space". */}
-      <div className={`absolute inset-0 flex ${phone ? "items-start justify-start" : "items-center justify-center"}`}>
+      {/* Title + disciplines, in a white box centred in the cell at every
+          size, the type left-aligned inside it. See PHONE_BOX_W for why the
+          phone stopped being the exception. */}
+      <div className="absolute inset-0 flex items-center justify-center">
         <div
-          className={`bg-[color:var(--color-paper)] flex flex-col items-start text-left ${phone ? "justify-start" : "justify-center"}`}
+          className="bg-[color:var(--color-paper)] flex flex-col items-start justify-center text-left"
           style={{
             width: `calc(var(--u) * ${BOX_WIDTH})`,
             /* See the note above: a fixed 60% on a desktop, and on a phone

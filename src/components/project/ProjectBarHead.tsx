@@ -84,14 +84,6 @@ export function ProjectBarHead({ slug, title }: { slug: string; title: string })
     };
   }, []);
 
-  /* Plays as the bar appears. Derived rather than held in state and bumped
-     from an effect: setting state in an effect is what this project's lint
-     config flags (react-hooks/set-state-in-effect), and there is nothing to
-     hold — `arrived` already changes exactly when the animation should run,
-     and ObjectFrames plays on any change to a token above zero. Replaying
-     on a press is the component's own business, not the token's. */
-  const playToken = arrived ? 1 : 0;
-
   useEffect(() => {
     const root = document.documentElement;
     if (arrived) root.dataset.projBar = "ready";
@@ -108,21 +100,12 @@ export function ProjectBarHead({ slug, title }: { slug: string; title: string })
         <div className="proj-bar-rule" />
         {/* IT ANIMATES TOO (2026-11-27). Noah: "I also want the little icon
             in the top left for each project page to be animated as well."
-            It runs its sequence once as the bar fades in — the same arrival
-            the hero in the header plays on — rather than looping, because
-            this strip is pinned to the top of the window for the whole
-            scroll and a permanent loop beside the section names would
-            never stop asking to be looked at. A press replays it.
-
-            Not focusable: `.proj-bar-head` is aria-hidden chrome, since the
-            page's own heading already names the project. */}
+            It runs the same loop as the mark in the header, starting when
+            the bar fades in rather than on mount — there is no reason for
+            it to have been round twice before anyone can see it. Nothing
+            here is draggable, so it never pauses. */}
         {object && (
-          <ObjectFrames
-            object={object}
-            playToken={playToken}
-            className="proj-bar-symbol"
-            focusable={false}
-          />
+          <ObjectFrames object={object} playing={arrived} className="proj-bar-symbol" />
         )}
         {/* THE SECTION TITLE'S SIZE AND FACE, BOLD (2026-10-19). Noah: "make
             sure on desktop that the page title is the same type size and
