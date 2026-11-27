@@ -1,25 +1,11 @@
 "use client";
 
-import { useRef } from "react";
-import { videoSrc } from "@/lib/videoSrc";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Stage, Place } from "./Stage";
 import { useIsPhone } from "@/lib/useIsPhone";
-import { HOVER_VIDEO } from "@/lib/projects";
-import ProjectFrameAnimation from "./ProjectFrameAnimation";
-import { PROJECT_OBJECTS } from "@/lib/projectObjects";
-
-/* Placement inside the tile, in artboard units, matched to Noah's mockup:
- * the object sits low and right, its base landing on the row's bottom rule.
- *
- * heightFraction above is NOT eyeballed per object. Every animation is built
- * so its final frame matches the apple's size (see
- * tools/project-animations/align_frames.py), and the fraction is then derived
- * from each set's canvas height relative to the apple's. That is what makes a
- * tall flame and a round heart read as "about the size of the apple" — Noah's
- * words — instead of one axis agreeing while the other runs away. */
-const OBJECT_RIGHT_UNITS = 34;
-const OBJECT_BOTTOM_UNITS = 0;
+import { useReducedMotion } from "@/lib/useReducedMotion";
+import { gridLoopFor } from "@/lib/gridLoops";
 
 /**
  * PROJECTS — master slice y2587–4162. Editorial TABLE grid:
@@ -32,6 +18,18 @@ const OBJECT_BOTTOM_UNITS = 0;
  *    ones with video) — benchmarked against "Video hover on - Sprouts.png"
  *  - HOVER: video fills the whole cell with a slow zoom-in; white box appears
  * Six tiles from the sketch; "other / work" links to the full index.
+ *
+ * THE WORK IS ON THE HOME PAGE NOW (2026-11-27). Noah: "people aren't
+ * seeing my work soon enough. I want to incorporate my work on the home
+ * screen... keep the grids but change what's in them." Each tile plays its
+ * project's own video — on hover on a desktop, continuously on a phone,
+ * "as we can't hover on mobile".
+ *
+ * The clay and paper objects that used to sit in these tiles have moved to
+ * the project pages, where they now animate in the header in place of the
+ * still frame that stood there before. The tile keeps only the type:
+ * "I want the grids to appear blank with only the project title and
+ * information that we currently have showing."
  */
 type Cell = {
   slug: string;
@@ -139,53 +137,118 @@ const PHONE_BOX_W_FRAC = 1;
 const PHONE_BOX_PAD = 30;
 const PHONE_BOX_PAD_TOP = 44;
 
-function Cell({ cell, index, widthUnits, heightUnits, phone }: { cell: Cell; index: number; widthUnits: number; heightUnits: number; phone: boolean }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  // The object is thrown around inside the tile. The <Link> is absolutely
-  // positioned, so it is the offsetParent the physics measures against.
-  const tileRef = useRef<HTMLAnchorElement>(null);
+/**
+ * The tile's video.
+ *
+ * DESKTOP plays it on hover and rewinds on the way out, so every visit to a
+ * tile starts the piece at its beginning. PHONE has no hover, so it plays
+ * whenever the tile is on screen — Noah: "the videos will be constantly
+ * playing as we can't hover on mobile." That is the same thing to a reader
+ * holding a phone, and it is the difference between a tile loading when it
+ * is looked at and six tiles loading at once.
+ *
+ * `preload="none"` is doing real work here and is why every loop has a
+ * poster: nothing is fetched until something asks to play, so a reader who
+ * scrolls past the grid without hovering pays for six small JPEGs rather
+ * than six videos.
+ */
+function TileVideo({
+  loop,
+  phone,
+  reduced,
+  hovered,
+}: {
+  loop: { src: string; poster: string; desktopPosition?: string };
+  phone: boolean;
+  reduced: boolean;
+  hovered: boolean;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [onScreen, setOnScreen] = useState(false);
 
-  // An object animation replaces the hover video entirely on tiles that have
-  // one; tiles still waiting on their frames keep the video.
-  // "other" is the more-work tile's display id, not its route; the shared
-  // map is keyed by real slug so a project page can find its own object.
-  const objectAnimation = PROJECT_OBJECTS[cell.slug === "other" ? "more-work" : cell.slug];
+  /* Only the phone needs to know; on a desktop the hover decides and an
+     observer would just be another listener per tile. */
+  useEffect(() => {
+    if (!phone || reduced) return;
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setOnScreen(entry.isIntersecting),
+      { threshold: 0.25 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [phone, reduced]);
 
-  // Handle video for swapped projects
-  // "cultural-olympiad" shows the ArtCenter video (forced perspective video)
-  // "other" shows the Cultural Olympiad video
-  let vid: string | null = null;
+  /* WHO IS ASKING FOR PLAYBACK. One effect for both tiers rather than a
+     play() sprinkled through the handlers: the element must also stop when
+     the reason to play goes away, and a tile can lose its hover while the
+     promise from the last play() is still unresolved. */
+  const wanted = reduced ? false : phone ? onScreen : hovered;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (wanted) {
+      /* Autoplay can be refused even muted — Safari in Low Power Mode, a
+         phone that has not been touched yet. The tile keeps its poster
+         rather than throwing; see InViewVideo for the same no-op. */
+      el.play().catch(() => {});
+    } else {
+      el.pause();
+      /* Back to the first frame, so the next hover opens the piece rather
+         than resuming wherever the last one left off. */
+      el.currentTime = 0;
+    }
+  }, [wanted]);
 
-  if (objectAnimation) {
-    vid = null;
-  } else if (cell.slug === "cultural-olympiad-poster") {
-    vid = "/videos/Image_FB_Cousineau_Noah_ArtCenter College of Design.mp4";  // Forced perspective video
-  } else if (cell.slug === "other") {
-    vid = "/videos/Final Thesis Video.mp4";  // Cultural Olympiad video
-  } else if (!cell.isIndex) {
-    vid = HOVER_VIDEO[cell.slug] || null;
-  }
+  return (
+    <video
+      ref={ref}
+      src={loop.src}
+      poster={loop.poster}
+      /* Centred unless the clip asks otherwise, and only on a desktop —
+         see `desktopPosition` in lib/gridLoops.ts. */
+      style={phone || !loop.desktopPosition ? undefined : { objectPosition: loop.desktopPosition }}
+      muted
+      loop
+      playsInline
+      preload="none"
+      /* Decorative: the tile is a link whose accessible name is its title
+         and disciplines, and the video repeats what the page already says
+         in words. */
+      aria-hidden
+      tabIndex={-1}
+      className={`absolute inset-0 w-full h-full object-cover ${
+        phone
+          ? "opacity-100"
+          : "opacity-0 group-hover:opacity-100 scale-100 group-hover:scale-[1.04] transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+      }`}
+    />
+  );
+}
+
+function Cell({ cell, widthUnits, heightUnits, phone }: { cell: Cell; widthUnits: number; heightUnits: number; phone: boolean }) {
+  const reduced = useReducedMotion();
+  const [hovered, setHovered] = useState(false);
+  /* "other" is the more-work tile's display id, not its route. */
+  const loop = gridLoopFor(cell.slug);
+
   const href = cell.href ?? (cell.isIndex ? "/work" : `/${cell.slug}`);
-  
-  // Sprouts gets extra zoom (2x = 220%)
-  const isSpouts = cell.slug === "sprouts-farmers-market";
 
-  const play = () => {
-    if (vid && videoRef.current) {
-      videoRef.current.currentTime = videoRef.current.duration * 0.5; // start halfway
-      videoRef.current.play().catch((err) => console.error("Video play error:", err));
-    }
-  };
-  const stop = () => {
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
-    }
-  };
+  /* Fixed white box: 80% of the cell's width, 60% of its height. Every
+     desktop cell is the same 918x525, so this is already the same box on
+     every tile — Noah: "This white box should be the same size for each
+     grid space."
 
-  // Fixed white box size: 80% grid cell width, 60% grid cell height
+     ON A PHONE IT HUGS ITS TYPE (2026-11-27). The box used to run the full
+     width of the cell at 60% of its height, which was free when it was
+     white on white and nothing sat behind it. With a video playing behind
+     it that rectangle would cover most of the tile, which is the opposite
+     of what putting the work on the home page is for. Height follows the
+     type instead, so the box is a caption over the video rather than a
+     lid on it. */
   const BOX_WIDTH = widthUnits * (phone ? PHONE_BOX_W_FRAC : 0.8);
-  const BOX_HEIGHT = heightUnits * 0.6;  // 60% of grid cell height
+  const BOX_HEIGHT = heightUnits * 0.6;
   const BOX_PAD = phone ? PHONE_BOX_PAD : 30;
   const BOX_PAD_TOP = phone ? PHONE_BOX_PAD_TOP : 30;
   const TITLE_UNITS = 75 * (phone ? PHONE_TITLE_SCALE : 1);
@@ -197,43 +260,29 @@ function Cell({ cell, index, widthUnits, heightUnits, phone }: { cell: Cell; ind
       /* Not prefetched — see the note in Footer.tsx: a project's RSC payload
          drags its priority images along, and the gate makes it useless. */
       prefetch={false}
-      ref={tileRef}
       href={href}
-      // Anchors are natively draggable, and dragging one raises the browser's
-      // own link ghost — the title-and-URL chip Noah caught in a screenshot
-      // while dragging the apple. The object stops its own dragstart too, but
-      // the gesture starts on the anchor, so it has to be refused here.
-      draggable={false}
-      onDragStart={(e) => e.preventDefault()}
       className="group absolute inset-0 block w-full h-full"
-      onMouseEnter={play}
-      onMouseLeave={stop}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      /* Keyboard readers get the same reveal as a mouse: the tile is a
+         link, so it takes focus on the way down the page. */
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
     >
-      {/* Video fills the entire grid cell width and height, edge-to-edge.
-          object-cover maintains aspect ratio while filling the space. */}
-      {vid && (
-        <video
-          ref={videoRef}
-          src={videoSrc(vid)}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          className={`absolute inset-0 w-full h-full object-cover opacity-0 scale-100 group-hover:opacity-100 ${isSpouts ? "group-hover:scale-[2.2]" : "group-hover:scale-110"} transition-[opacity,transform] duration-700 ease-out`}
-        />
+      {loop && (
+        <TileVideo loop={loop} phone={phone} reduced={reduced} hovered={hovered} />
       )}
-      {/* Title + disciplines — centered inside white box, centered in grid cell.
-          Box is 50% width × 70% height of the grid cell. */}
-      {/* TOP-LEFT ON A PHONE, centred everywhere else — "scoot the project
-          title and subcopy up closer to the top left of the grid space".
-          Both axes move: the flex container stops centring the box in the
-          cell, and the box stops centring the type in itself. */}
+      {/* Title + disciplines, in a white box centred in the cell, the type
+          left-aligned inside it. TOP-LEFT ON A PHONE — "scoot the project
+          title and subcopy up closer to the top left of the grid space". */}
       <div className={`absolute inset-0 flex ${phone ? "items-start justify-start" : "items-center justify-center"}`}>
         <div
           className={`bg-[color:var(--color-paper)] flex flex-col items-start text-left ${phone ? "justify-start" : "justify-center"}`}
           style={{
             width: `calc(var(--u) * ${BOX_WIDTH})`,
-            height: `calc(var(--u) * ${BOX_HEIGHT})`,
+            /* See the note above: a fixed 60% on a desktop, and on a phone
+               as tall as the type it holds. */
+            height: phone ? undefined : `calc(var(--u) * ${BOX_HEIGHT})`,
             padding: `calc(var(--u) * ${BOX_PAD_TOP}) calc(var(--u) * ${BOX_PAD}) calc(var(--u) * ${BOX_PAD})`,
           }}
         >
@@ -249,29 +298,9 @@ function Cell({ cell, index, widthUnits, heightUnits, phone }: { cell: Cell; ind
           </div>
         </div>
       </div>
-      {/* The object sits ABOVE the white title box so it reads as resting in
-          front of it, and is the last child so it wins the hit test for its
-          own clicks. */}
-      {objectAnimation && (
-        <ProjectFrameAnimation
-          animation={objectAnimation}
-          phase={index}
-          containerRef={tileRef}
-          className="z-10 cursor-grab active:cursor-grabbing"
-          style={{
-            width: `calc(var(--u) * ${
-              (heightUnits * objectAnimation.heightFraction * objectAnimation.width) /
-              objectAnimation.height
-            })`,
-            right: `calc(var(--u) * ${OBJECT_RIGHT_UNITS})`,
-            bottom: `calc(var(--u) * ${OBJECT_BOTTOM_UNITS})`,
-          }}
-        />
-      )}
     </Link>
   );
 }
-
 export default function Projects() {
   const phone = useIsPhone();
   const rowH = phone ? PHONE_ROW_H : ROW_H;
@@ -333,7 +362,7 @@ export default function Projects() {
         return (
           <Place key={cell.slug} x={x} y={y} w={w} h={h} className="z-10">
             <div className="relative w-full h-full overflow-hidden">
-              <Cell cell={cell} index={i} widthUnits={w} heightUnits={h} phone={phone} />
+              <Cell cell={cell} widthUnits={w} heightUnits={h} phone={phone} />
             </div>
           </Place>
         );

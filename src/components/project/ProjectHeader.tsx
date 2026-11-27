@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ObjectFrames } from "./ObjectFrames";
 import Image from "next/image";
 import { ProjectIdBox, type Credit } from "./ProjectIdBox";
 import { PROJECT_OBJECTS } from "@/lib/projectObjects";
@@ -380,9 +381,29 @@ export default function ProjectHeader({
     pageReadyServerSnapshot
   );
 
+  /* THE MARK PLAYS ITSELF AS IT ARRIVES (2026-11-27). Noah moved the home
+   * grid's frame animations onto the project pages — "the animated green
+   * apple should replace the static green apple" — and asked for them to
+   * "play when landing, then loop again if the user clicks on it."
+   *
+   * Landing is a physics event, not a schedule: how long a body takes to
+   * settle depends on where it bounced. `onRest` fires the first time a
+   * body stops, and the hero is the last spec in the list (see buildSpecs),
+   * so this watches that one index. The token is a counter rather than a
+   * boolean so a click can replay by bumping it again. */
+  const heroIndex = iconSrc ? liveSpecs.length - 1 : -1;
+  const [playToken, setPlayToken] = useState(0);
+  const onRest = useCallback(
+    (i: number) => {
+      if (i === heroIndex) setPlayToken((n) => n + 1);
+    },
+    [heroIndex]
+  );
+
   const { register } = useDropField({
     arenaRef,
     specs: liveSpecs,
+    onRest,
     armDelay: reduced ? 0 : DROP_DELAY_MS,
     dropFrom: reduced ? 0.02 : 0.45,
     enabled: revealed,
@@ -432,18 +453,33 @@ export default function ProjectHeader({
             }}
             aria-hidden
           >
-            {spec.src && (
-              <Image
-                src={spec.src}
-                alt=""
-                fill
-                sizes="30vw"
-                className={`object-contain pointer-events-none${
-                  spec.invertOnDark ? " invert-on-dark" : ""
-                }`}
-                draggable={false}
-                priority
+            {/* The project's own mark plays its frames; the anonymous
+                shapes around it are stills. The physics is unaffected
+                either way — `spec.src` is still the finished frame, which
+                is what the silhouette and the collision outline are built
+                from, so the object keeps one steady shape to bump into
+                while the picture inside it changes. */}
+            {i === heroIndex && object ? (
+              <ObjectFrames
+                object={object}
+                playToken={playToken}
+                className={`w-full h-full${spec.invertOnDark ? " invert-on-dark" : ""}`}
+                focusable={false}
               />
+            ) : (
+              spec.src && (
+                <Image
+                  src={spec.src}
+                  alt=""
+                  fill
+                  sizes="30vw"
+                  className={`object-contain pointer-events-none${
+                    spec.invertOnDark ? " invert-on-dark" : ""
+                  }`}
+                  draggable={false}
+                  priority
+                />
+              )
             )}
           </div>
         ))}

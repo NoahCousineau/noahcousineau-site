@@ -480,6 +480,9 @@ type Body = {
   /** Seconds this body has spent continuously under the sleep thresholds.
    *  See REST_TIME. */
   calm: number;
+  /** Has this body settled once since it was let go? Gates `onRest`, which
+   *  fires for a body ARRIVING and not every time it is put down again. */
+  rested: boolean;
   /** Rendered size in px, refreshed each frame from layout. */
   w: number;
   h: number;
@@ -504,12 +507,27 @@ export function useDropField({
   enabled = true,
   tilt = false,
   draggable = true,
+  onRest,
 }: {
   arenaRef: React.RefObject<HTMLElement | null>;
   specs: DropSpec[];
   armDelay?: number;
   dropFrom?: number;
   enabled?: boolean;
+  /**
+   * Fired once per body, the first time it settles after being let go.
+   *
+   * Added 2026-11-27 for the project header, where the project's own mark
+   * now plays its frame animation as it lands — Noah: "have it play when
+   * landing, then have it loop again if the user clicks on it." The timing
+   * cannot be guessed from the drop delay: how long a body takes to come
+   * to rest depends on where it bounced and what it hit on the way.
+   *
+   * Only the FIRST rest. A body knocked loose later and settling again
+   * does not fire, because the animation is about the object arriving, not
+   * about it being tidy.
+   */
+  onRest?: (index: number) => void;
   /** Take the gravity direction from the device's own orientation — see
    *  the TILT note below. Phones only. */
   tilt?: boolean;
@@ -561,6 +579,19 @@ export function useDropField({
    * objects do it. A disc needs no measuring: its support is its radius in
    * every direction, which is what defaultSilhouette already describes once
    * the constant is set to half the box. */
+  /* In a ref, not a dependency: the caller re-creates this function on
+     every render, and the effect below rebuilds the whole field when its
+     deps change.
+
+     Kept current from an effect rather than assigned during render, which
+     the lint config rejects (react-hooks/refs) and which is genuinely
+     unsafe under a re-render React throws away. `useRef(onRest)` already
+     seeds it, so the first value is right before any effect runs. */
+  const onRestRef = useRef(onRest);
+  useEffect(() => {
+    onRestRef.current = onRest;
+  }, [onRest]);
+
   const specKey = specs.map((s) => `${s.src ?? "disc"}:${s.width}:${s.x}`).join("|");
   useEffect(() => {
     let cancelled = false;
@@ -613,6 +644,7 @@ export function useDropField({
         inside: false,
         asleep: false,
         held: false,
+        rested: false,
         calm: 0,
         w: 0,
         h: 0,
@@ -818,6 +850,18 @@ export function useDropField({
       b.spin += -nearest * lever * TOPPLE_GAIN * h;
       b.asleep = false;
       b.calm = 0;
+    };
+
+    /* A body has come to rest for the first time since it was released.
+       Called from both places sleep is granted — the speed test and the
+       settle watchdog — because either can be the one that catches a given
+       object, and the caller wants the moment it stops moving however it
+       got there. */
+    const settled = (b: Body) => {
+      if (b.rested || !b.released) return;
+      b.rested = true;
+      const i = bodies.current.indexOf(b);
+      if (i >= 0) onRestRef.current?.(i);
     };
 
     const write = (b: Body, i: number) => {
@@ -1306,6 +1350,7 @@ export function useDropField({
           b.spin = 0;
           b.asleep = true;
           b.calm = 0;
+          settled(b);
         }
       }
 
@@ -1355,6 +1400,7 @@ export function useDropField({
           b.calm = 0;
           b.anchorT = 0;
           b.anchorMax = 0;
+          settled(b);
         } else {
           // It went somewhere. Start a fresh window from where it is now.
           b.anchorX = b.x;

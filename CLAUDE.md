@@ -79,7 +79,7 @@ npm run qa:assets        # every image decodes on every project page (needs dev/
 npm run qa:motion        # Apple's motion sheet on first touch (even mid-load), tilt on from load, objects move
 npm run qa:theme         # the rotating head's sprite sheet matches the active theme
 npm run qa:404           # the 404's clock lockup, and the away screen staying down on it
-npm run qa:objects       # home grid objects autoplay, loop, never cut together, still throw
+npm run qa:objects       # each project page's mark plays on landing, rests right, replays, bar animates
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and
@@ -114,11 +114,34 @@ cannot stand in for them.
 
 hem.
 
-## Home grid objects
+## The home grid, and where the objects went
 
-Each project tile's clay/paper object (`ProjectFrameAnimation.tsx`) plays its
-frames on a loop by itself while on screen, and can still be thrown (desktop)
-or tilted (phone). Each plays at its own pace (`frameMs` in
+**The home grid plays video now (2026-11-27).** Noah: "people aren't seeing
+my work soon enough." Each tile plays its project's own clip — on hover on a
+desktop, whenever the tile is on screen on a phone — behind the same white
+title box as before. The clips are small muted loops cut from the full
+exports by `tools/build-grid-loops.mjs` and served from `public/assets`, NOT
+from the video CDN: see `lib/gridLoops.ts` for why, and for how to add Valley
+Strong's when Noah makes one (it is the only project with no video).
+
+**The clay/paper objects moved to the project pages.** They are no longer in
+the home grid at all. Each one now plays in its own page's header, in place
+of the still frame that used to sit there — `components/project/ObjectFrames.tsx`,
+which plays frames and nothing else, because the header's object is already a
+physics body in `useDropField` and `ProjectFrameAnimation` brings its own.
+It plays once as the object lands (`onRest` on the drop field) and again on a
+click, and rests on `heroFrame`. The same component animates the little
+symbol in the sticky bar, which plays as the bar fades in.
+
+`ProjectFrameAnimation.tsx` — the throwable, self-looping version — is no
+longer mounted anywhere. It is kept rather than deleted: nothing imports it,
+so it costs nothing in the bundle, and it is the only implementation of the
+per-frame nudges. The notes below describe IT and the shared data in
+`lib/projectObjects.ts`; the frames, paces and strokes still apply to the
+project pages, the flourishes do not (`ObjectFrames` plays frames without
+them).
+
+Each plays at its own pace (`frameMs` in
 `lib/projectObjects.ts`: the apple eaten in ~2s, the ampersand in a third of
 a second, as plain cuts). Each cut lands with a small nudge — the apple's
 bite shake, the heart's hop — defined in `components/home/objectFlourishes.ts`
