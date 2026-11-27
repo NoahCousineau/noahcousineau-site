@@ -65,13 +65,18 @@ export const GRID_LOOPS: Record<string, GridLoop | undefined> = {
   "corita-art-center": loop("corita-art-center"),
   "socal-earth": loop("socal-earth"),
   /* FLUSH RIGHT, not centred. This is the one source wider than the cell
-     (1200x630, 1.91:1, against the cell's 1.75:1), so `object-cover` takes
-     4.15% off each side — and the right 4.15% is the sponsor lockup. Checked
+     (1200x630, 1.91:1, against the cell's 1.82:1), so `object-cover` takes
+     2.20% off each side — and the right 2.20% is the sponsor lockup. Checked
      by rendering the crop rather than reasoning about it: centred, the frame
      reads "CaLART", and OTIS loses the O from all three of its lines, so it
      says "TIS C LLEGE F ART AND DESIGN". Anchoring right spends the whole
      overflow on the left instead, where it trims the outer edge of the
-     yellow panel and nothing else. */
+     yellow panel and nothing else.
+
+     The figure was 4.15% a side when the cells stopped at the grid's
+     margin; they reach the window now, so the cell is wider, closer to
+     this clip's own shape, and less is lost either way. The anchor still
+     earns its place — 2.20% is still the lockup. */
   "cultural-olympiad-poster": loop("cultural-olympiad-poster", "100% 50%"),
   "more-work": loop("more-work"),
   /*

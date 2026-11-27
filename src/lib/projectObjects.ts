@@ -89,6 +89,32 @@ export type FrameAnimation = {
    * busy grid would stretch the apple's two seconds back out.
    */
   frameMs?: number;
+  /**
+   * Where each frame's artwork ends down the canvas, in canvas pixels.
+   * Measured by tools/project-animations/frame_baselines.mjs.
+   *
+   * The frames of a set share one canvas, and the sets are registered two
+   * different ways inside it. The flame, the apple and the ampersand were
+   * built base-aligned: every frame's ink ends at the same y, so a small
+   * early frame already sits where the finished one does. The sun and the
+   * heart were built to grow from their MIDDLE — "Have the heart grow from
+   * the center", the sun "starting as a dot" — so their first frame hangs a
+   * third of a canvas above the floor.
+   *
+   * 2026-11-27, Noah, on seeing that on a project page: "now there's a lot
+   * of empty space around the icon when it's at a smaller size... the small
+   * flame should be on the bottom like the rest of the icons. As it
+   * animates and grows, there shouldn't be any blank empty space around
+   * it." So the renderer seats every frame's ink bottom where the finished
+   * frame's is, and a growing object grows up off the floor.
+   *
+   * NOT USED FOR A DRAWN OBJECT. Valley Strong's frames stack — each is the
+   * drawing so far plus one new stroke — so their registration is
+   * load-bearing, and the differences between them are real marks appearing
+   * lower down rather than drift. It is measured for the record and left
+   * out here on purpose.
+   */
+  inkBottom?: number[];
 };
 
 export type ProjectObject = FrameAnimation & {
@@ -149,6 +175,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     heightFraction: 0.36,
     heroFrame: 1,
     flourish: "bite",
+    inkBottom: [652, 652, 652, 652, 652],
     // Four bites, first to last in just under two seconds.
     frameMs: 620,
   },
@@ -159,6 +186,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     heightFraction: 0.367,
     heroFrame: 4,
     flourish: "beat",
+    inkBottom: [519, 551, 575, 675],
     frameMs: 1500,
   },
   "socal-earth": {
@@ -168,6 +196,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     heightFraction: 0.37,
     heroFrame: 4,
     flourish: "burst",
+    inkBottom: [426, 493, 588, 685],
     frameMs: 1500,
   },
   "cultural-olympiad-poster": {
@@ -177,6 +206,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     heightFraction: 0.428,
     heroFrame: 5,
     flourish: "flicker",
+    inkBottom: [881, 881, 881, 881, 881],
     // Catches fast, like a flame does — Noah: "speed up the flame of the
     // cultural olympiad" — then keeps burning; see burnPattern.
     frameMs: 550,
@@ -202,6 +232,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     heightFraction: 0.395,
     heroFrame: 7,
     flourish: "none",
+    inkBottom: [719, 720, 719, 719, 719, 720, 718],
     frameMs: 56,
   },
 };

@@ -140,6 +140,19 @@ of against real gravity, since the drop field publishes no ground. The same
 component animates the little symbol in the sticky bar, which starts when
 the bar fades in and never pauses, as nothing there is draggable.
 
+**Every frame sits on the same line.** The sets are registered two ways
+inside their shared canvas: the flame, apple and ampersand are base-aligned,
+but the sun and the heart were built to grow from their MIDDLE, so their
+first frame hung a third of a canvas above the floor and read as a small
+object floating in empty space. `inkBottom` in `lib/projectObjects.ts` is
+where each frame's artwork actually ends (measured by
+`tools/project-animations/frame_baselines.mjs`), and `ObjectFrames` shifts
+each frame by the difference from the finished one. The element box never
+changes, so the physics body is untouched — only the picture inside it
+moves. NOT applied to a drawn object: Valley Strong's frames stack, so their
+registration is the drawing. `qa:objects` guards this by reading the decoded
+pixels, not the table, so it cannot agree with a mistake in its own input.
+
 `ProjectFrameAnimation.tsx` — the throwable, self-looping version — is no
 longer mounted anywhere. It is kept rather than deleted: nothing imports it,
 so it costs nothing in the bundle. The notes below describe IT and the

@@ -28,9 +28,19 @@
  *             bitten just like we had it previously"
  *   HOLDS     grabbing it freezes the frame it is on, and letting go starts
  *             it again from there rather than from the beginning
+ *   SEATED    every frame of a growing object sits on the same line, so a
+ *             small early frame is ON THE FLOOR rather than hanging in the
+ *             middle of the canvas. Noah: "the small flame should be on the
+ *             bottom like the rest of the icons. As it animates and grows,
+ *             there shouldn't be any blank empty space around it." Measured
+ *             off the decoded pixels — each frame is drawn to a canvas and
+ *             its lowest opaque row found — rather than from the numbers in
+ *             projectObjects.ts, so the check cannot agree with a mistake in
+ *             its own input
  *   DRAWN     Valley Strong's house is uncovered stroke by stroke through a
- *             growing disc, not cut between stages, and every earlier
- *             stroke stays on screen
+ *             growing disc, not cut between stages, every earlier stroke
+ *             stays on screen, and its frames are NOT re-seated — they stack,
+ *             so their registration is the drawing
  *   BAR       the little symbol in the sticky bar plays when the bar
  *             arrives, and keeps the size it had as a still (no reflow of
  *             the strip it sits in)
@@ -158,7 +168,11 @@ for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
   /* LOOPS — watch long enough for two full cycles. One cycle is the first
      hold, the frames at their own pace, the long rest and the rewind. */
   const cycleMs = FIRST_HOLD_MS + frameCount * frameMs + LAST_HOLD_MS + frameCount * 90;
-  await page.waitForTimeout(Math.min(cycleMs * 2.2 + 2000, 46000));
+  /* 2.6 cycles, not 2.2. At 2.2 the ampersand — whose seven frames go by in
+     a third of a second, so its cycle is almost all hold — landed on 1
+     completed cycle about as often as 2 and the run flaked. The margin is
+     cheap; a false failure is not. */
+  await page.waitForTimeout(Math.min(cycleMs * 2.6 + 3000, 46000));
 
   const hero = await page.evaluate(() => window.__frames.hero);
   const clips = await page.evaluate(() => window.__frames.heroClips ?? []);
@@ -183,7 +197,7 @@ for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
       peaked = false;
     }
   }
-  if (runs < 2) fail(slug, `only ${runs} completed cycle(s) in ${Math.round((cycleMs * 2.2) / 1000)}s — it is not looping`);
+  if (runs < 2) fail(slug, `only ${runs} completed cycle(s) in ${Math.round((cycleMs * 2.6) / 1000)}s — it is not looping`);
 
   /* ...and it rewinds rather than cutting back. */
   const descends = hero.some((s, i) => i && s.top < hero[i - 1].top && hero[i - 1].top === frameCount - 1);
@@ -193,6 +207,67 @@ for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
     fail(slug, "no nudge: the wrapper never moved");
   if (!nudges && !drawn && nudgeFrames > 0)
     fail(slug, `expected no nudge (flourish "none") but the wrapper moved on ${nudgeFrames} frames`);
+
+  /* SEATED — where does each frame's artwork actually end, in the element's
+     own coordinates? Read from the decoded image rather than from the
+     measured table it was built from. Local coordinates, not
+     getBoundingClientRect: the nudge rotates the wrapper these sit in, and a
+     rotated box reports its axis-aligned bounds, which is a different number
+     entirely. */
+  const seating = await page.evaluate(() => {
+    const bar = document.querySelector(".proj-bar-symbol");
+    const imgs = [...document.querySelectorAll('img[src*="project-animations"]')].filter(
+      (i) => !bar || !bar.contains(i)
+    );
+    if (!imgs.length) return null;
+    const H = imgs[0].offsetHeight;
+    const W = imgs[0].offsetWidth;
+    const S = 120; // sample height; enough to place an edge within a pixel
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    const out = [];
+    for (const im of imgs) {
+      const nw = im.naturalWidth, nh = im.naturalHeight;
+      if (!nw || !nh) return { error: "a frame had not decoded" };
+      c.width = Math.max(1, Math.round((S * nw) / nh));
+      c.height = S;
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.drawImage(im, 0, 0, c.width, c.height);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let bottom = -1;
+      for (let y = c.height - 1; y >= 0 && bottom < 0; y--)
+        for (let x = 0; x < c.width; x++)
+          if (d[(y * c.width + x) * 4 + 3] > 24) { bottom = y; break; }
+      const tr = getComputedStyle(im).transform;
+      const ty = tr && tr !== "none" ? parseFloat(tr.split(",")[5]) : 0;
+      out.push({
+        inkBottomLocal: (bottom / S) * H + ty,
+        inlineTransform: im.style.transform || "",
+      });
+    }
+    return { H, W, frames: out };
+  });
+
+  if (!seating || seating.error) {
+    fail(slug, `could not measure frame seating${seating?.error ? `: ${seating.error}` : ""}`);
+  } else if (drawn) {
+    /* A drawn object's frames stack: re-seating them would pull the drawing
+       apart, so none of them may carry a shift. */
+    const moved = seating.frames.filter((f) => f.inlineTransform).length;
+    if (moved) fail(slug, `${moved} frame(s) of a DRAWN object were re-seated — its frames stack`);
+  } else {
+    const vals = seating.frames.map((f) => f.inkBottomLocal);
+    const spread = Math.max(...vals) - Math.min(...vals);
+    /* One sampled row is H/120 of the element, so a pixel or so of
+       disagreement is the sampling, not the layout. */
+    const tol = Math.max(2, seating.H / 50);
+    if (spread > tol)
+      fail(
+        slug,
+        `frames do not sit on one line: ${spread.toFixed(1)}px of spread across ${vals.length} frames ` +
+          `(tolerance ${tol.toFixed(1)}px) — a small frame is floating`
+      );
+  }
 
   if (drawn) {
     const stacked = hero.some((s) => s.count > 1);
@@ -251,7 +326,7 @@ for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
   }
 
   if (failures === before) {
-    console.log(`  ${slug.padEnd(27)} loops (${runs} cycles), ${nudges ? "nudges, " : ""}holds when grabbed, bar animates`);
+    console.log(`  ${slug.padEnd(27)} loops (${runs} cycles), ${nudges ? "nudges, " : ""}${drawn ? "stacks" : "seated"}, holds when grabbed, bar animates`);
   } else {
     console.log(`  ${slug.padEnd(27)} checked`);
   }

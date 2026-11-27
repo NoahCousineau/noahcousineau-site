@@ -61,8 +61,26 @@ import type { Ground } from "@/lib/useThrowable";
  * rather than forked.
  */
 
-/** A frame of a `strokes` object is drawn on over this long, at most. */
-const STROKE_MS = 620;
+/*
+ * THE PEN MOVES AT ONE SPEED (2026-11-27), so a long stroke takes longer
+ * than a short one and the strokes follow one another.
+ *
+ * The first pass gave every stroke the same 620ms reveal and then waited
+ * out the object's `frameMs` before the next — measured on the built page,
+ * strokes landed 1607ms apart and each took 620ms, so the pen drew for a
+ * third of a second and then stopped dead for a second, six times. The
+ * home grid never did that: it timed each stroke by its own length and
+ * left only a pen-lift between. Same constants, same reason.
+ *
+ * For Valley Strong's six strokes (radii 400, 300, 269, 330, 353, 67 in
+ * canvas pixels) that is 1053, 789, 708, 868, 929 and 330ms — the floor and
+ * the walls taking a beat, the smile a third of one.
+ */
+const PEN_PX_PER_S = 380;
+const STROKE_MIN_MS = 330;
+const STROKE_MAX_MS = 1200;
+/** Between one stroke finishing and the next starting: the pen lifting. */
+const PEN_LIFT_MS = 260;
 /** Frame 1, whole, before the first change of each loop. */
 const FIRST_HOLD_MS = 2600;
 /** The finished object, before it goes round again. */
@@ -99,18 +117,42 @@ function discFor(
   ).toFixed(2)}% ${((stroke.y / height) * 100).toFixed(2)}%)`;
 }
 
-/** One step of the cycle: which frame to show, and how long to hold it. */
-type Step = { frame: number; hold: number; nudge: boolean; finale: boolean };
+/** How long the pen takes over the stroke that frame `i` adds. */
+function strokeMs(strokes: ProjectObject["strokes"], i: number): number {
+  const s = strokes?.[i];
+  if (!s) return STROKE_MIN_MS;
+  return Math.min(STROKE_MAX_MS, Math.max(STROKE_MIN_MS, (s.r / PEN_PX_PER_S) * 1000));
+}
 
-function buildCycle(frameCount: number, frameMs: number): Step[] {
-  const steps: Step[] = [{ frame: 0, hold: FIRST_HOLD_MS, nudge: false, finale: false }];
+/** One step of the cycle: which frame to show, how long to hold it, and —
+ *  for a drawn object — how long the pen takes to get there. */
+type Step = { frame: number; hold: number; nudge: boolean; finale: boolean; draw: number };
+
+function buildCycle(
+  frameCount: number,
+  frameMs: number,
+  strokes: ProjectObject["strokes"]
+): Step[] {
+  const drawn = !!strokes;
+  const steps: Step[] = [
+    { frame: 0, hold: FIRST_HOLD_MS, nudge: false, finale: false, draw: 0 },
+  ];
   for (let i = 1; i < frameCount; i++) {
     const last = i === frameCount - 1;
-    steps.push({ frame: i, hold: last ? LAST_HOLD_MS : frameMs, nudge: true, finale: last });
+    const draw = drawn ? strokeMs(strokes, i) : 0;
+    steps.push({
+      frame: i,
+      /* A drawn frame holds for as long as its own stroke takes plus the
+         pen lifting; everything else holds for the object's own pace. */
+      hold: last ? LAST_HOLD_MS : drawn ? draw + PEN_LIFT_MS : frameMs,
+      nudge: true,
+      finale: last,
+      draw,
+    });
   }
   /* Backwards in quick whole steps — a rewind, like the grid's. */
   for (let i = frameCount - 2; i >= 0; i--)
-    steps.push({ frame: i, hold: REWIND_MS, nudge: false, finale: false });
+    steps.push({ frame: i, hold: REWIND_MS, nudge: false, finale: false, draw: 0 });
   return steps;
 }
 
@@ -130,8 +172,26 @@ export function ObjectFrames({
   className?: string;
   style?: React.CSSProperties;
 }) {
-  const { frames, width, height, heroFrame, strokes } = object;
+  const { frames, width, height, heroFrame, strokes, inkBottom } = object;
   const drawn = !!strokes;
+
+  /* SEAT EVERY FRAME ON THE SAME LINE (2026-11-27). Noah: "the small flame
+     should be on the bottom like the rest of the icons. As it animates and
+     grows, there shouldn't be any blank empty space around it."
+     `inkBottom` is where each frame's artwork actually ends down the shared
+     canvas (measured — see projectObjects.ts), so shifting a frame by the
+     difference from the finished frame's puts them all on one line. The
+     element box does not change, so the physics body is untouched; only the
+     picture inside it moves.
+
+     Never for a drawn object: its frames stack, and the differences between
+     their ink bottoms are new strokes lower down the drawing, not drift. */
+  const seat = (i: number) => {
+    if (drawn || !inkBottom) return undefined;
+    const dy = (inkBottom[heroFrame - 1] ?? 0) - (inkBottom[i] ?? 0);
+    if (!dy) return undefined;
+    return `translateY(${((dy / height) * 100).toFixed(3)}%)`;
+  };
   const frameMs = object.frameMs ?? 1600;
   const nudgeKind = drawn || object.flourish === "none" ? null : (object.flourish ?? "rock");
   const reduced = useReducedMotion();
@@ -148,14 +208,14 @@ export function ObjectFrames({
   /** Where we are in the cycle. Survives a pause. */
   const cursor = useRef(0);
   const pausedRef = useRef(paused);
-  const cycle = useRef<Step[]>(buildCycle(frames.length, frameMs));
+  const cycle = useRef<Step[]>(buildCycle(frames.length, frameMs, strokes));
 
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
   useEffect(() => {
-    cycle.current = buildCycle(frames.length, frameMs);
-  }, [frames.length, frameMs]);
+    cycle.current = buildCycle(frames.length, frameMs, strokes);
+  }, [frames.length, frameMs, strokes]);
 
   const stopAnims = useCallback(() => {
     anims.current.forEach((a) => a.cancel());
@@ -231,8 +291,9 @@ export function ObjectFrames({
       /* Uncover this stroke rather than cutting to it. */
       setReveal(0);
       const start = performance.now();
+      const over = step.draw || STROKE_MIN_MS;
       const tick = (now: number) => {
-        const p = Math.min(1, (now - start) / STROKE_MS);
+        const p = Math.min(1, (now - start) / over);
         setReveal(p);
         if (p < 1 && !pausedRef.current) raf.current = requestAnimationFrame(tick);
       };
@@ -339,6 +400,7 @@ export function ObjectFrames({
                  whole apple of frame 1 would show around the edges of the
                  eaten one and it would never read as bitten. */
               opacity: (drawn ? i <= shown : i === shown) ? 1 : 0,
+              transform: seat(i),
               clipPath:
                 drawn && i === shown && reveal < 1 && strokes?.[i]
                   ? discFor(strokes[i]!, width, height, reveal)

@@ -126,11 +126,20 @@ const CLIPS = [
   {
     slug: "more-work",
     src: "Final Thesis Video.mp4",
-    // Cut to cut (21.9 -> 29.6): the Amazon swoosh, the hand-lettered
-    // "Forced Perspective" title, the Dunkin' gallery. No crossfade; see
+    // Cut to cut (24.6 -> 32.6): the hand-lettered "Forced Perspective"
+    // title, the Dunkin' gallery, the red lip print. No crossfade; see
     // CHOOSING THE SEGMENT.
-    in: 21.9,
-    out: 29.6,
+    //
+    // IT MUST NOT OPEN ON THE AMAZON SHOT. The window used to start at
+    // 21.9, on the swoosh painted across a black tapestry — a fine frame in
+    // the middle of a montage and a bad one to be the tile's poster, which
+    // is what the first frame becomes. Noah: "When the video first loads
+    // all we see is black. Let's have this start at a different and more
+    // graphic point, maybe where the Forced Perspective poster is being
+    // shown." So it opens on the rope lettering instead and takes in the
+    // next cut to keep its length.
+    in: 24.6,
+    out: 32.6,
     xfade: 0,
   },
   /* valley-strong-credit-union has no video anywhere — not in the three
