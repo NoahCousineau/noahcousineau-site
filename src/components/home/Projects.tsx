@@ -137,8 +137,30 @@ const ROW_H = GRID_LOCAL_HEIGHT / 3;
  * see heroLayout.ts.
  */
 const PHONE_ARTBOARD = 1000;
-const PHONE_MARGIN = 20;
-const PHONE_CELL_W = PHONE_ARTBOARD - PHONE_MARGIN * 2;
+/*
+ * THE PHONE CELLS REACH THE SCREEN'S EDGES TOO (2026-11-27).
+ *
+ * Noah: "on the mobile make sure that we also don't have blank spaces to
+ * the left and right of the videos on the homepage."
+ *
+ * The same mismatch the desktop had earlier the same day, and the same
+ * fix. The rules are `.rule-bleed` and have always run the full width of
+ * the window; the cells sat 20 units inside the phone artboard, so every
+ * tile showed a strip of paper down each side — 7.5px at a 375 screen,
+ * 2% of the width — while the line above it ran past. With white cells
+ * that read as a margin; with video in them it reads as the video failing
+ * to reach the side of the screen.
+ *
+ * Nothing stretches, exactly as on the desktop: the video is
+ * `object-cover`, so a cell 40 units wider shows a little MORE of the
+ * frame and crops a little less.
+ *
+ * The white caption box is unaffected. It is a fixed PHONE_BOX_W in
+ * artboard units, not a fraction of the cell, so widening the cell leaves
+ * it the size it was and simply centres it in 1000 units instead of 960.
+ */
+const PHONE_CELL_X = 0;
+const PHONE_CELL_W = PHONE_ARTBOARD;
 const PHONE_ROW_H = 680;
 /* 2026-08-25, Noah: "on the home page project grid for mobile, let's increase
  * the size of the project titles and subtext by 1.5x. Scoot the project title
@@ -200,7 +222,7 @@ const PHONE_SUB_SCALE = 1.5 * 1.25;
 const PHONE_TEXT_MAX_U = 750;
 const PHONE_BOX_PAD = 26;
 const PHONE_BOX_PAD_TOP = 26;
-const PHONE_BOX_W = PHONE_TEXT_MAX_U + PHONE_BOX_PAD * 2 + 34;  // 836u of the 960u cell
+const PHONE_BOX_W = PHONE_TEXT_MAX_U + PHONE_BOX_PAD * 2 + 34;  // 836u of the 1000u cell
 
 /**
  * The tile's video.
@@ -420,7 +442,7 @@ export default function Projects() {
       {CELLS.map((cell, i) => {
         const col = phone ? 0 : i % 2;
         const row = phone ? i : Math.floor(i / 2);
-        const x = phone ? PHONE_MARGIN : col === 0 ? LEFT_X : RIGHT_X;
+        const x = phone ? PHONE_CELL_X : col === 0 ? LEFT_X : RIGHT_X;
         const w = phone ? PHONE_CELL_W : col === 0 ? LEFT_W : RIGHT_W;
         const y = rules[row];  // Start at the rule line, no offset
         const h = phone ? PHONE_ROW_H : ROW_H;  // Full row height, no reduction
