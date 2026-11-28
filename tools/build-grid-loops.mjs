@@ -142,9 +142,29 @@ const CLIPS = [
     out: 32.6,
     xfade: 0,
   },
-  /* valley-strong-credit-union has no video anywhere — not in the three
-     video folders, not in any After Effects project on the machine.
-     Noah is making one (2026-11-27). Add it here when it lands. */
+  {
+    slug: "valley-strong-credit-union",
+    src: "Valley Strong Home Animation.mp4",
+    // Noah animated this for the grid (2026-11-27), after the earlier search
+    // turned up no Valley Strong footage anywhere on the machine. It is the
+    // Home Loans identity: one house facade whose roof cycles through the
+    // shingle treatments from the style guide — asphalt, barrel tile,
+    // S-tile, scallop — the roofline morphing between each.
+    //
+    // THE WHOLE PIECE, AND NO CROSSFADE. Unlike every other source here,
+    // this one was built as a loop, so there is no window to choose: 0 to
+    // 8.01 is all 240 frames. The seam was measured rather than trusted —
+    // last frame against first, in mean grey levels off a 160x90
+    // reduction: the step is 5.8, where the piece's own morph frames step
+    // up to 7.1 and its holds step 0.0. So the wrap lands inside the
+    // animation's own vocabulary and reads as one more morph, which is why
+    // it takes no crossfade. A crossfade would be actively wrong here: it
+    // would dissolve the scallop roof over the asphalt one and turn the
+    // sharpest morph in the piece into a ghost.
+    in: 0,
+    out: 8.01,
+    xfade: 0,
+  },
 ];
 
 function run(args) {

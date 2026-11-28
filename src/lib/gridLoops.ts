@@ -79,23 +79,16 @@ export const GRID_LOOPS: Record<string, GridLoop | undefined> = {
      earns its place — 2.20% is still the lockup. */
   "cultural-olympiad-poster": loop("cultural-olympiad-poster", "100% 50%"),
   "more-work": loop("more-work"),
-  /*
-   * VALLEY STRONG HAS NO VIDEO YET (2026-11-27). Noah thought he had made
-   * one; he had not. Searched exhaustively first — Spotlight's 8,731
-   * indexed movies hold nothing matching valley/vscu by name or path, the
-   * three video working folders beside this repo hold seven clips and none
-   * is Valley Strong, and every After Effects project on the machine
-   * belongs to the Introductory Reel, the Mickey watch or Sprouts social.
-   * Two animated `250618_ValleyStrong_HomeLoans_VisID_SocialPost_R1` GIFs
-   * do exist, but they are a round-one exploration of a direction that was
-   * dropped: they show an angular green shield, where the finished mark
-   * this case study is built on is the circular valley-and-sun emblem.
-   *
-   * Noah is making one. When it lands, add it to `CLIPS` in
-   * tools/build-grid-loops.mjs, run the tool, and add the line here —
-   * the tile already handles its absence and needs no other change.
-   */
-  "valley-strong-credit-union": undefined,
+  /* Animated for this grid on 2026-11-27, after a search of the machine
+     found no Valley Strong footage of any kind. It is the Home Loans
+     identity: one house facade whose roof cycles through the style
+     guide's shingle treatments, the roofline morphing between each.
+
+     The one source here that was authored as a loop, so it ships whole
+     and takes no crossfade — see its entry in tools/build-grid-loops.mjs
+     for the seam measurement that settled that. Centred: the facade is
+     symmetrical and the frame is already the cell's shape. */
+  "valley-strong-credit-union": loop("valley-strong-credit-union"),
 };
 
 /** The loop for a grid tile, taking the grid's display id for more-work. */
