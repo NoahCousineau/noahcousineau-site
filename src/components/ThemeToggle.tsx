@@ -37,6 +37,11 @@ export default function ThemeToggle() {
   return (
     <button
       type="button"
+      /* The 404 hides the switch by this — see ForceDarkTheme and the
+         rule in globals.css. A class would do, but this control already
+         carries a long className of its own and a data hook is one thing
+         a redesign of the button cannot accidentally drop. */
+      data-theme-toggle
       onClick={toggle}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       aria-pressed={dark}

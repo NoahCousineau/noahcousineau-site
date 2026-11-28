@@ -1081,3 +1081,11 @@ body {
     animation: none;
   }
 }
+
+/* NO SWITCH ON A PAGE THAT CANNOT TURN (2026-11-27). Noah: "Remove the
+   option to change between lightmode and darkmode on the 404 page. this
+   should always be in darkmode." ForceDarkTheme puts the flag on <html>
+   while the 404 is mounted and takes it off again on the way out. */
+:root[data-force-dark] [data-theme-toggle] {
+  display: none;
+}

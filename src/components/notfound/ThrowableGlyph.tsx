@@ -28,6 +28,17 @@ import { useThrowable } from "@/lib/useThrowable";
  * the floor. It also keeps the grab honest: the physics starts a drag from
  * the element's LAYOUT position, so a bob left running would be an offset
  * the numeral never accounted for.
+ *
+ * AND SO DOES THE TILT (2026-11-27, second pass). Noah: "On the mobile 404,
+ * I noticed that the 404 numbers drop immediately. I don't want this to
+ * happen. I only want this on the 404 numbers to drop on mobile after a
+ * user touches them." Turning a phone publishes a new direction for
+ * gravity, and `useThrowable` wakes a sleeping body when that direction
+ * moves — deliberately, because an object that has settled would otherwise
+ * ignore the lean. Nothing has to be thrown for that to fire: carrying the
+ * phone is enough, so the three numerals slid off their places on their
+ * own before anyone had touched the screen. Tilt is now switched on by the
+ * same touch that wakes the body.
  */
 
 export type GlyphSpec = {
@@ -37,22 +48,39 @@ export type GlyphSpec = {
   w: number;
   h: number;
   alt: string;
-  /** Height as a share of the viewport's height, and the same height as a
-   *  share of its width. The smaller wins, so the lockup holds its shape at
-   *  the reference's proportions and can never overflow a window that is
-   *  the wrong shape for it. */
-  vh: number;
-  vw: number;
-  /** Where its centre goes, as a share of the viewport. */
+  /** Height, as a share of the STAGE's height. See FourOhFour for the stage. */
+  fh: number;
+  /** Where its centre goes, as a share of the stage's width and height. */
   cx: number;
   cy: number;
 };
+
+/** The box a piece of the lockup occupies, in the stage's own terms. */
+export function stageBox(
+  p: { fh: number; cx: number; cy: number },
+  aspect: number
+): React.CSSProperties {
+  const height = `calc(var(--stage-h) * ${p.fh})`;
+  const width = `calc(${height} * ${aspect.toFixed(4)})`;
+  return {
+    position: "absolute",
+    height,
+    width,
+    /* Centred on the reference's own centre. Written as a left/top offset
+       rather than a translate, because the translate belongs to the
+       physics. */
+    left: `calc(var(--stage-x) + var(--stage-w) * ${p.cx} - ${width} / 2)`,
+    top: `calc(var(--stage-y) + var(--stage-h) * ${p.cy} - ${height} / 2)`,
+  };
+}
 
 export function ThrowableGlyph({
   spec,
   containerRef,
   tilt,
-  /** How far the bob travels from the middle, in px. */
+  /** How far the bob travels from the middle, as a CSS length. It is given
+   *  in stage units so the float scales with the lockup rather than
+   *  staying 14px while the numerals shrink. */
   bob,
   /** Seconds for one up-and-down, and where in that it starts. */
   bobSeconds,
@@ -61,7 +89,7 @@ export function ThrowableGlyph({
   spec: GlyphSpec;
   containerRef: React.RefObject<HTMLElement | null>;
   tilt: boolean;
-  bob: number;
+  bob: string;
   bobSeconds: number;
   bobDelay: number;
 }) {
@@ -74,15 +102,12 @@ export function ThrowableGlyph({
     imageSrcs: [spec.src],
     enabled: true,
     draggable: true,
-    /* The phone gets the lean as well as the drag. There is nothing to
-       scroll on this page, so claiming the touch costs nothing here — on
-       the home grid it was the whole reason `draggable` and `tilt` are
-       separate switches. */
-    tilt,
+    /* Only once it has been picked up — see the note at the top. There is
+       nothing to scroll on this page, so claiming the touch costs nothing
+       here; on the home grid it was the whole reason `draggable` and `tilt`
+       are separate switches. */
+    tilt: tilt && touched,
   });
-
-  const height = `min(${spec.vh}dvh, ${spec.vw}vw)`;
-  const width = `calc(${height} * ${(spec.w / spec.h).toFixed(4)})`;
 
   return (
     <div
@@ -92,14 +117,7 @@ export function ThrowableGlyph({
       data-404-glyph={spec.id}
       aria-hidden
       style={{
-        position: "absolute",
-        height,
-        width,
-        /* Centred on the reference's own centre. Written as a left/top
-           offset rather than a translate, because the translate belongs to
-           the physics. */
-        left: `calc(${spec.cx}% - ${width} / 2)`,
-        top: `calc(${spec.cy}% - ${height} / 2)`,
+        ...stageBox(spec, spec.w / spec.h),
         touchAction: "none",
         cursor: "grab",
         WebkitUserSelect: "none",
@@ -114,7 +132,7 @@ export function ThrowableGlyph({
           {
             position: "absolute",
             inset: 0,
-            "--nc-bob": `${bob}px`,
+            "--nc-bob": bob,
             animationDuration: `${bobSeconds}s`,
             animationDelay: `${bobDelay}s`,
           } as React.CSSProperties
