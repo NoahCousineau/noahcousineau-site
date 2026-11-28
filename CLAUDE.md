@@ -198,27 +198,45 @@ Rerun that script if the SVG changes. This `favicon.ico` is NOT the stock
 Next.js triangle: that one was deliberately deleted on 2026-08-30 and later
 swept back in by accident. Check the image before deleting or replacing it.
 
-## The clock lockup and the 404
+## The clock lockup, and the 404 that no longer wears it
 
 `ClockFace.tsx` is the white disc, the live watch, and a phrase arced above and
-below it. Its geometry took several rounds to get right, so both callers share
-it: `AwayOverlay` ("It's Time To" / "Contact Noah") and the 404 page ("Oops!
-This is the" / "404 page!"). Don't copy the arc maths to a third place.
+below it. Its geometry took several rounds to get right, so don't copy the arc
+maths elsewhere. `AwayOverlay` ("It's Time To" / "Contact Noah") is its one
+caller now; `NotFoundLockup` is the shape it uses. Sizes live in
+`lib/clockLockup.ts` and are written against `--u`, so whatever element carries
+them needs the `artboard` class. The arc words are written in real capitals
+rather than uppercased in CSS: Chrome applies `text-transform` to SVG text and
+Safari does not.
 
-Their sizes are shared too, in `lib/clockLockup.ts` — the clock's width per
-tier, the arc overhang, and the type beside it. Both are written against `--u`,
-so whatever element carries them needs the `artboard` class and must span the
-same width, or the two lockups come out different sizes at the same viewport.
-The arc words are written in real capitals rather than uppercased in CSS:
-Chrome applies `text-transform` to SVG text and Safari does not.
+**THE 404 IS NOAH'S OWN ARTWORK NOW** (2026-11-27). A chalk 4, a felt 0 and a
+clay 4 on black, a red clay arrow pointing at the © mark, which is the way
+home. The numerals float where they are placed and can be dragged and thrown;
+on a phone a thrown one then moves with the tilt. It replaced the clock, which
+was the right answer only while the page had no artwork of its own.
 
-The 404 holds the away screen down for as long as it is mounted, through
-`SuppressAwayScreen` and `lib/awayScreen` — a 404 keeps whatever URL was typed,
-so there is no path to match on. The arcs overflow the disc by a fifth of its
-size and the page reserves that as margin; without it the "return to safety"
-link sat on top of the bottom arc, which a screenshot did not make obvious and
-a measurement did. `npm run qa:404` covers all of it, with the home page as a
-control so it cannot pass by simply never seeing the screen.
+Everything about where the pieces sit was measured off the two reference
+frames Noah supplied, not judged by eye — the per-piece percentages, and the
+arrow's 45-degree turn, are in the long note at the top of
+`components/notfound/FourOhFour.tsx`. Three things there are load-bearing:
+
+- **The artwork is trimmed to its ink**, so an element's box IS its ink box and
+  the reference percentages land straight on `height` and `left`/`top`. Re-export
+  with `sharp().trim()` if these are ever regenerated.
+- **Every size is a `min(dvh, vw)` pair.** A height in `dvh` alone holds the
+  reference on a 16:9 window and runs the numerals off the sides of a short
+  wide one.
+- **The float is a CSS animation on an inner wrapper, never on the numeral**,
+  because `useThrowable` owns that element's transform — the same rule the
+  nudges follow. `ThrowableGlyph` drops the class at the first touch, since
+  from then on the numeral is the physics'.
+
+The page still holds the away screen down through `SuppressAwayScreen` and
+`lib/awayScreen` — a 404 keeps whatever URL was typed, so there is no path to
+match on. `npm run qa:404` covers the arrangement at four viewports, that each
+numeral floats and that the three are not in step, that one can be thrown AND
+COMES TO REST, and that the mark lands you home — with the home page as a
+control so the away-screen half cannot pass by simply never seeing the screen.
 
 ## Everything has to come to rest after a throw
 
@@ -263,6 +281,34 @@ damping at all) stops everything but leaves the hand resting on its wrist in
 2 of 20 throws, because it weakens the topple enough that the watchdog parks
 it mid-tip. Fixing the balance rule gives 20 of 20 stopping, none of them
 upright, and a median of 5.4s against 7.5s.
+
+## A growing icon must never look like it is floating
+
+Two separate bugs with one symptom, both fixed on 2026-11-27, both easy to
+reintroduce.
+
+**In the page header** every frame of an animation is seated so its ink bottom
+lands on the same line — the page's rule — through `inkBottom` in
+`projectObjects.ts` and `seat()` in `ObjectFrames`. Without it the sun's opening
+dot hangs in mid-air where the finished sun's middle will be. `qa:objects`
+measures the spread across frames and fails on "a small frame is floating", so
+this one is guarded.
+
+**Two places that check cannot reach**, because neither is about a floor:
+
+- `baseFrame` — where the loop OPENS. Valley Strong's frame 1 is a stick figure
+  whose feet are drawn 28 canvas px above the floor line that frame 2 adds, so
+  opening on frame 1 hung a figure over the rule for 2.6s every loop. It opens
+  on frame 2 instead, with the ground already under it.
+- `barFrame` — where the loop opens IN THE TOP-LEFT BAR, which is 33px across
+  and has no floor at all. At that size a frame that is a fraction of the
+  finished mark is a speck: SoCal Earth's opening dot came out 7px. Each
+  object's frames were measured as a share of the finished frame's ink
+  diagonal, the break in the data sits between 51% and 65%, and the bar opens
+  at the first frame over 60%.
+
+If you add an object whose first frames are much smaller than its last, set
+both. The page header wants every frame; the bar wants only the ones that read.
 
 ## Verification habit
 

@@ -1026,3 +1026,58 @@ body {
     outline-offset: 3px;
   }
 }
+
+/* THE 404'S FLOAT (2026-11-27). Noah: "Have these letters slowly move up and
+   down so they feel floaty, but aren't moving too fast."
+
+   On an INNER wrapper, never on the numeral itself: `useThrowable` writes
+   that element's transform every frame, and two authors on one transform is
+   the bug this rule exists to avoid — the same rule ProjectFrameAnimation
+   and ObjectFrames follow for their nudges. ThrowableGlyph drops the class
+   at the first touch, because from then on the numeral is in the physics'
+   hands and a wrapper still rising and falling would have it breathing
+   where it lies.
+
+   The travel comes in as --nc-bob and the period as an inline duration, so
+   the three numerals can differ without three sets of keyframes. */
+@keyframes nc-404-bob {
+  0%,
+  100% {
+    transform: translateY(calc(var(--nc-bob, 10px) * -1));
+  }
+  50% {
+    transform: translateY(var(--nc-bob, 10px));
+  }
+}
+.nc-404-bob {
+  animation-name: nc-404-bob;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+/* And the arrow's own small movement — Noah: "The red arrow is pointing at
+   the c and is animated slightly." It leans towards the mark and comes back,
+   a shorter trip than the numerals make and a slower one, so the pointer
+   reads as insistent rather than restless. In page space, not the arrow's:
+   the rotation lives on the wrapper inside this one. */
+@keyframes nc-404-arrow {
+  0%,
+  100% {
+    transform: translateX(-6%);
+  }
+  50% {
+    transform: translateX(6%);
+  }
+}
+.nc-404-arrow {
+  animation: nc-404-arrow 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-404-bob,
+  .nc-404-arrow {
+    animation: none;
+  }
+}
