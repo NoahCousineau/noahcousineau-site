@@ -241,6 +241,21 @@ const PHONE_TOP_Y = 680;
  * average taken over ordinary words predicts. At 90 it measures 1020, so the
  * size that makes it exactly one column wide is 90 x 820/1020 = 72. */
 const PHONE_FONT = 72;
+/* THE MENU GIVES UP A LITTLE SO THE HAND HAS ROOM (2026-11-27). Noah:
+   "reduce the footer menu text size just slightly to allow space so these
+   elements don't conflict with one another."
+
+   Slightly is the word: 8%, which takes the links from 15px to 13.8 and
+   the headings from 19 to 17.5 at the sizes they are capped at. Applied to
+   every term of each clamp — the floor, the artboard-unit middle and the
+   ceiling — so the type shrinks evenly instead of flattening to its cap at
+   one width and not another. The rule under each link follows it down, or
+   the rules would sit where the old, larger type used to end.
+
+   The other half of the fix is in FallenHand, where the hand and its label
+   come down by a fifth. */
+const PHONE_TYPE_SCALE = 0.92;
+const px = (v: number) => +(v * PHONE_TYPE_SCALE).toFixed(2);
 const PHONE_RULE_W = 820;
 
 /* WHERE THE SECOND ROW OF THE 2x2 STARTS, in phone row-slots. The top row
@@ -687,7 +702,7 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
                         className="whitespace-nowrap block"
                         style={{
                           fontFamily: "var(--font-sans)",
-                          fontSize: `clamp(18px, calc(var(--u) * ${PHONE_FONT * 1.25}), 19px)`,
+                          fontSize: `clamp(${px(18)}px, calc(var(--u) * ${px(PHONE_FONT * 1.25)}), ${px(19)}px)`,
                         }}
                       >
                         {group.heading}
@@ -699,7 +714,7 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
                          reason the pitch is: 102 units is 20.7px on a phone
                          and would be 63.6 at 1199, floating each rule away
                          from type that is clamped at 15px. */
-                      const ruleY = `calc(${rowY} + min(calc(var(--u) * ${PHONE_FONT + 30}), 24px))`;
+                      const ruleY = `calc(${rowY} + min(calc(var(--u) * ${px(PHONE_FONT + 30)}), ${px(24)}px))`;
                       return (
                         <div key={item.href}>
                           <Place x={x} xCss={xCss} y={0} yCss={rowY}>
@@ -728,7 +743,7 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
                                  direction. */
                               style={{
                                 fontFamily: "var(--font-sans)",
-                                fontSize: `clamp(14.6px, calc(var(--u) * ${PHONE_FONT}), 15px)`,
+                                fontSize: `clamp(${px(14.6)}px, calc(var(--u) * ${px(PHONE_FONT)}), ${px(15)}px)`,
                               }}
                             >
                               {item.label}

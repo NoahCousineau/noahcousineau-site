@@ -85,7 +85,17 @@ const HAND_LABEL_GAP_UNITS = 30;
 /* x1.5 on 2026-08-25, with the label — Noah: "make sure the hand is center
  * aligned to the page. Increase the size by 1.5x. increase the size of 'next
  * project'." */
-const PHONE_HAND_W_UNITS = 900 * 1.5;
+/* 2026-11-27, Noah, with a screenshot of a project page's footer on a
+   phone: "Notice how the hand and 'next project' are conflicting with the
+   menu. Scale the hand and 'next project' down by 20%."
+
+   At 390 the hand reached its 300px cap and the label its 30px one, and
+   together they stood tall enough to put "next project" across the
+   newsletter link in the left column. The x1.5 both of these carried is
+   x1.2 now, and both caps come down by the same fifth, so the group keeps
+   its proportions and simply takes less room. The footer's own menu type
+   gives up a little as well — see PHONE_TYPE_SCALE in Footer.tsx. */
+const PHONE_HAND_W_UNITS = 900 * 1.2;
 /*
  * AND A CEILING ON ALL OF IT (2026-08-29). Noah: "make sure the head or the
  * hand isn't so large that it conflicts with the footer content."
@@ -101,12 +111,12 @@ const PHONE_HAND_W_UNITS = 900 * 1.5;
  * and above it the composition simply stops growing, which is what stops it
  * colliding with anything.
  */
-const PHONE_HAND_MAX_PX = 300;
-const PHONE_LABEL_MAX_PX = 30;
+const PHONE_HAND_MAX_PX = 240;
+const PHONE_LABEL_MAX_PX = 24;
 /** The hand's rendered width: artboard units until they exceed the cap. */
 const PHONE_HAND_W_CSS = `min(calc(var(--u) * ${PHONE_HAND_W_UNITS}), ${PHONE_HAND_MAX_PX}px)`;
 const PHONE_LABEL_GAP_UNITS = 40;
-const PHONE_LABEL_FONT = 96 * 1.5;
+const PHONE_LABEL_FONT = 96 * 1.2;
 
 /*
  * WHERE THE FINGERTIP ACTUALLY ENDS UP, and why the hand needed centring at
