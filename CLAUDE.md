@@ -329,19 +329,19 @@ this one is guarded.
   diagonal, the break in the data sits between 51% and 65%, and the bar opens
   at the first frame over 60%.
 
-**And `baseFrame` has a size rule of its own** (2026-11-27, second pass).
-Noah: "There's still a bit of weird floating around elements like the
-cultural olympiad poster flame icon. Make sure that there's not a blank
-space around the frame when it's smaller." Seating a frame on the rule does
-not stop it being a sixth of the finished mark — the flame's first frame is
-16% of its last — and at that size it reads as a speck adrift in the space
-the finished flame will fill. So the header will not open on a frame under
-35% of the finished mark's ink diagonal, where the bar's bar is 60%. That
-takes two frames off the flame and one each off the sun and the ampersand.
+**The header plays every frame, however small** — and a rule that said
+otherwise lasted one day. Noah had said of the flame "Make sure that
+there's not a blank space around the frame when it's smaller", which was
+read as "never show it small"; the next morning: "The flame for the
+cultural olympiad page isn't going to its smallest size. Let's make sure
+this happens. The same thing for the SoCal Earth sun icon." The growth IS
+the animation. What he wanted fixed was the frame hanging in blank space,
+and `inkBottom` already fixes that by putting every frame's ink on the
+rule.
 
-If you add an object whose first frames are much smaller than its last,
-set both. The header wants every frame that reads at 367px; the bar wants
-only the ones that read at 33.
+So `baseFrame` is for the one case it was invented for — a drawn object
+whose opening frame has nothing under it — and `barFrame` is for the 33px
+mark, where a sixth of the finished size really is a speck.
 
 ## A drawn mark is drawn, not dissolved
 
@@ -358,6 +358,53 @@ anti-aliasing, not a stroke), take the direction from the stroke's start to
 that ink's centroid and the length as the furthest it reaches along it. The
 script that did it is in the commit; `qa:objects` checks that each stroke
 starts with none of itself on screen.
+
+## Why the icons can rest on air, and why discs are not the fix
+
+Noah, 2026-11-28: "We still have some of that strange floating going on for
+the icons when thrown. Look into other websites, how do they manage to have
+natural looking interactions like what we want to achieve?"
+
+**The cause is known and measured.** Body-to-body contact in `useDropField`
+asks each shape how far its outline reaches along the line between the two
+centres (`reach`, backed by `radius` in silhouette.ts). That is a
+star-shaped model, and a star cannot have a hole. A ray through the middle
+of the drawn Valley Strong house leaves by the far wall, so the house reads
+as solid; the same goes for the gap in the key, the space under the dog,
+the crook of the pointing hand. Anything that lands in one rests on air.
+Measured on that header: two of eleven objects settled with nothing under
+them, one 104px clear of the rule.
+
+**What other engines do** is not a tuning trick, it is a different collider:
+a concave shape is decomposed into convex pieces. Matter.js runs poly-decomp
+over the outline, Box2D and Rapier take a compound body. The cheapest member
+of that family is a cover of inscribed circles, which also happens to be the
+only one that survives rotation for free.
+
+**It was built and measured, and it does not work for this artwork.** A
+greedy maximal-disc cover (chamfer distance transform, biggest circle first,
+up to eight) covers the solid objects well and the line-drawn ones not at
+all:
+
+    clay mug 86%   paper door 91%   paper house 87%   paper key 79%
+    pencil cat 6%  pencil dog 2%    pencil window 4%  drawn house 0 discs
+
+Half this site's icons are drawings a few pixels wide. An inscribed circle
+inside a 4px stroke has a radius of 2, so the compound collider is nearly
+empty and those icons would fall through everything — much worse than
+resting high. The experiment is in the history; do not repeat it as written.
+
+**What would actually work**, in rising order of effort: treat a thin shape
+as a chain of capsules along its skeleton rather than discs inside it; or
+accept the solid reading for line art (a drawing of a house is arguably a
+house) and spend the effort on the one visible consequence instead, which
+is that the filled-in interior is invisible. The cheap version of the last
+one is to let a body's resting place be nudged by what it LOOKS like it is
+touching — compare the ink, not the profile, once a contact has settled.
+
+Whatever is tried, measure coverage against the real artwork first. The
+numbers above took ten minutes and would have saved shipping a collider
+that deletes half the pile.
 
 ## Verification habit
 
