@@ -108,6 +108,31 @@ export type MediaRow = {
    *  and toggle in the top corners. Widening one row well down the page costs
    *  nothing there. */
   phoneWide?: boolean;
+  /**
+   * PHONE ONLY: how much of the SCREEN this row should span, as a
+   * percentage, and what shape its cells should be while it does.
+   *
+   * 2026-11-28, Noah, on the Cultural Olympiad page: "let's increase the
+   * size of the first poster image so it takes up 90% of the width of the
+   * screen. Please do the same for the animation as well. This will only
+   * be on mobile."
+   *
+   * The poster was already in a row 93% of the screen wide — and painting
+   * at 38% of it. Its row is a landscape composition from the desktop
+   * artboard (974/592.88) and the poster itself is portrait (281x415), so
+   * once a phone collapsed the row to one column `object-contain` fitted
+   * the poster by HEIGHT and left two thirds of the row empty either side.
+   * `phoneAspect` gives the cell the media's own shape on a phone, which
+   * is what lets it fill the width; `phoneWidthPct` sets how much of the
+   * screen that width is.
+   *
+   * The margin is worked out from the grid's own 250-unit side margin
+   * rather than written as a width, so the row stays part of the grid
+   * instead of becoming a thing positioned against the viewport —
+   * `phoneWide` does the same, at a fixed 93%.
+   */
+  phoneWidthPct?: number;
+  phoneAspect?: string;
 };
 
 const GAP_UNITS = 48; // measured off the artboard's poster-row seam
@@ -348,6 +373,20 @@ function cellSizes(row: MediaRow, cell: MediaCell): string {
   return `(max-width: 767px) ${phone}vw, ${desktop}vw`;
 }
 
+/** The two phone-only row variables — see `phoneWidthPct` on Row. */
+function phoneRowVars(row: { phoneWidthPct?: number; phoneAspect?: string }) {
+  if (!row.phoneWidthPct && !row.phoneAspect) return undefined;
+  const vars: Record<string, string> = {};
+  if (row.phoneWidthPct) {
+    /* (1920 - 1920*pct/100) / 2 is the margin the row wants from the
+       screen edge; the grid has already given it `--grid-margin`, so this
+       pulls back the difference. */
+    const want = (1920 * (1 - row.phoneWidthPct / 100)) / 2;
+    vars["--phone-row-margin"] = "calc(var(--u) * " + (want - 250).toFixed(2) + ")";
+  }
+  if (row.phoneAspect) vars["--phone-aspect"] = row.phoneAspect;
+  return vars as React.CSSProperties;
+}
 function Cell({ cell, aspect, slug, bgColor, groupAlt, sizes }: { cell: MediaCell; aspect?: string; slug: string; bgColor?: string; groupAlt?: string; sizes: string }) {
   /* A cell's own `alt` wins; otherwise the section's description, which is
      true of every image in it. Empty only when neither is given, which now
@@ -358,7 +397,7 @@ function Cell({ cell, aspect, slug, bgColor, groupAlt, sizes }: { cell: MediaCel
   const alt = ("alt" in cell && cell.alt) || groupAlt || "";
   if (cell.type === "video") {
     return (
-      <div className="relative w-full h-full overflow-hidden bg-black" style={{ aspectRatio: cell.aspect ?? aspect ?? "16/9" }}>
+      <div data-cell-box className="relative w-full h-full overflow-hidden bg-black" style={{ aspectRatio: cell.aspect ?? aspect ?? "16/9" }}>
         {cell.fit ? (
           <InViewVideo src={videoSrc(cell.src)} objectFit={cell.objectFit} />
         ) : (
@@ -371,7 +410,7 @@ function Cell({ cell, aspect, slug, bgColor, groupAlt, sizes }: { cell: MediaCel
   }
   if (cell.type === "youtube") {
     return (
-      <div className="relative w-full h-full overflow-hidden bg-black" style={{ aspectRatio: cell.aspect ?? aspect ?? "16/9" }}>
+      <div data-cell-box className="relative w-full h-full overflow-hidden bg-black" style={{ aspectRatio: cell.aspect ?? aspect ?? "16/9" }}>
         <ScaledMedia scale={cell.scale} bgColor={bgColor} phoneUnscaled={cell.phoneUnscaled}>
           <YouTubeFacade
             id={cell.id}
@@ -419,6 +458,7 @@ function Cell({ cell, aspect, slug, bgColor, groupAlt, sizes }: { cell: MediaCel
               { backgroundColor: effectiveBg || undefined }
           : { aspectRatio: aspect ?? `${cell.w ?? 4}/${cell.h ?? 3}`, backgroundColor: effectiveBg || undefined, height: "100%" }
       }
+      data-cell-box
     >
       {cell.fit ? (
         cell.cropAspect ? (
@@ -699,7 +739,16 @@ export function ProjectGroup({
             const gridAlignItems = rowHasFitCell ? "start" : undefined;
 
             return (
-            <div key={i} className={`js-grid-row${row.phoneWide ? " js-phone-wide" : ""}`}>
+            <div
+              key={i}
+              className={
+                "js-grid-row" +
+                (row.phoneWide ? " js-phone-wide" : "") +
+                (row.phoneWidthPct ? " js-phone-width" : "") +
+                (row.phoneAspect ? " js-phone-aspect" : "")
+              }
+              style={phoneRowVars(row)}
+            >
               {row.gapped ? (
                 <div
                   style={{

@@ -1629,7 +1629,8 @@
                   "phoneUnscaled": true
                 }
               ],
-              "phoneWide": true
+              "phoneWidthPct": 90,
+              "phoneAspect": "281/415"
             },
             {
               "aspect": "3/4",
@@ -1656,7 +1657,8 @@
                   "src": "/videos/Image_FB_Cousineau_Noah_ArtCenter College of Design.mp4",
                   "fit": true
                 }
-              ]
+              ],
+              "phoneWidthPct": 90
             }
           ],
           "imageAlt": "The animation accompanying the Cultural Olympiad poster"

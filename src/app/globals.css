@@ -593,6 +593,25 @@ html {
      — about 24px on a 390 screen, which is still a margin rather than a
      bleed, and still clears the C's ring at 39.8px by enough that a poster
      passing under it reads as passing under it. */
+  /* A ROW THAT SETS ITS OWN WIDTH AND SHAPE ON A PHONE (2026-11-28). Noah,
+     on the Cultural Olympiad page: "let's increase the size of the first
+     poster image so it takes up 90% of the width of the screen. Please do
+     the same for the animation as well. This will only be on mobile."
+
+     Both come in as variables from the row, which is what keeps them
+     phone-only: the row carries the numbers at every width and only these
+     two rules, inside the phone block, ever read them. `!important` on the
+     aspect because the cell writes its desktop ratio as an inline style,
+     and an inline style is the one thing a plain class cannot outrank.
+
+     See `phoneWidthPct` in ProjectGroup for how the margin is derived. */
+  .js-phone-width {
+    margin-inline: var(--phone-row-margin);
+  }
+  .js-phone-aspect [data-cell-box] {
+    aspect-ratio: var(--phone-aspect) !important;
+  }
+
   .js-phone-wide {
     /* -130 -> -185, 2026-08-29: "increase the size of the paris poster more
        in mobile." Reclaims 185 of the grid's 250 units, leaving 65 — about
