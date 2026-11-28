@@ -215,6 +215,28 @@ home. The numerals float where they are placed and can be dragged and thrown;
 on a phone a thrown one then moves with the tilt. It replaced the clock, which
 was the right answer only while the page had no artwork of its own.
 
+**IT IS LAID OUT ON A STAGE**, and that is the part to understand before
+changing anything there. The stage is the largest rectangle of the
+reference frames' own proportions that fits the window, centred in it, and
+every size and position is a fraction of it — which is what makes the
+numerals, the gaps between them, the arrow, the mark and the float all
+scale as one object. The first version sized each piece against the
+viewport and placed it at a percentage of the viewport, which are two
+different things: at 1512x700 the numerals were capped by the height while
+the gaps were set by the width, so they came out small and strewn, and at
+900x1000 the blue 4 overlapped the 0.
+
+The page also **pins itself to dark and hides the theme switch** while it
+is mounted (`ForceDarkTheme`, and `[data-force-dark]` in globals.css), and
+puts both back on the way out: a 404 is somewhere people arrive by
+accident, and it should not leave the site in a mode they never chose.
+
+And **the phone's tilt only switches on once a numeral has been touched**.
+Turning a phone publishes a new gravity direction and `useThrowable` wakes
+a sleeping body when that direction moves — deliberately — so carrying the
+phone was enough to make all three slide off their places before anyone
+had touched the screen.
+
 Everything about where the pieces sit was measured off the two reference
 frames Noah supplied, not judged by eye — the per-piece percentages, and the
 arrow's 45-degree turn, are in the long note at the top of
@@ -307,8 +329,35 @@ this one is guarded.
   diagonal, the break in the data sits between 51% and 65%, and the bar opens
   at the first frame over 60%.
 
-If you add an object whose first frames are much smaller than its last, set
-both. The page header wants every frame; the bar wants only the ones that read.
+**And `baseFrame` has a size rule of its own** (2026-11-27, second pass).
+Noah: "There's still a bit of weird floating around elements like the
+cultural olympiad poster flame icon. Make sure that there's not a blank
+space around the frame when it's smaller." Seating a frame on the rule does
+not stop it being a sixth of the finished mark — the flame's first frame is
+16% of its last — and at that size it reads as a speck adrift in the space
+the finished flame will fill. So the header will not open on a frame under
+35% of the finished mark's ink diagonal, where the bar's bar is 60%. That
+takes two frames off the flame and one each off the sun and the ampersand.
+
+If you add an object whose first frames are much smaller than its last,
+set both. The header wants every frame that reads at 367px; the bar wants
+only the ones that read at 33.
+
+## A drawn mark is drawn, not dissolved
+
+`strokes` carries `dir` and `len` as well as `x`/`y`/`r`, and `ObjectFrames`
+sweeps a straight edge along the stroke rather than growing a disc out of
+its start. Noah, on the disc: "it looks like frames morphing into one
+another... we had the icon look like each individual line around the house
+was being drawn." A disc is right for a short mark and wrong for a
+400-pixel floor, where it opens the line in every direction at once.
+
+Both numbers are measured, never estimated: isolate the ink a frame ADDS
+(discounting pixels that only thicken a line already there — that is
+anti-aliasing, not a stroke), take the direction from the stroke's start to
+that ink's centroid and the length as the furthest it reaches along it. The
+script that did it is in the commit; `qa:objects` checks that each stroke
+starts with none of itself on screen.
 
 ## Verification habit
 

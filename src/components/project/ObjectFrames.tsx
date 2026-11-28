@@ -132,11 +132,61 @@ function discFor(
   ).toFixed(2)}% ${((stroke.y / height) * 100).toFixed(2)}%)`;
 }
 
+/**
+ * A stroke's reveal, as the pen actually moves: a straight edge square to
+ * the stroke, travelling `len` canvas pixels from the stroke's start in the
+ * direction `dir`. Everything ahead of the edge is clipped away, so the
+ * line arrives end to end.
+ *
+ * 2026-11-27, Noah: "The valley strong icon still doesn't feel like it's
+ * being drawn. Rather it looks like frames morphing into one another... we
+ * had the icon look like each individual line around the house was being
+ * drawn. Let's have it like this again." The disc below is why: growing a
+ * circle out of one end of a 400-pixel floor opens the line in every
+ * direction at once.
+ *
+ * Built in the ARTWORK's own pixels and converted per point, which is what
+ * makes it exact: a percentage in `polygon()` resolves against the box's
+ * width for x and its height for y, so a direction cannot be carried over
+ * as an angle — but a point can, because the box always has the artwork's
+ * aspect ratio. The quad is three canvas-widths deep on every side, so the
+ * clip is a half-plane whatever the box is doing.
+ */
+function sweepFor(
+  stroke: { x: number; y: number; r: number; dir?: number; len?: number },
+  width: number,
+  height: number,
+  grown: number
+) {
+  if (stroke.dir === undefined || stroke.len === undefined)
+    return discFor(stroke, width, height, grown);
+  const th = (stroke.dir * Math.PI) / 180;
+  const dx = Math.cos(th);
+  const dy = Math.sin(th);
+  const nx = -dy;
+  const ny = dx;
+  const BIG = Math.max(width, height) * 3;
+  const ex = stroke.x + dx * stroke.len * grown;
+  const ey = stroke.y + dy * stroke.len * grown;
+  const quad: [number, number][] = [
+    [ex + nx * BIG, ey + ny * BIG],
+    [ex - nx * BIG, ey - ny * BIG],
+    [ex - nx * BIG - dx * BIG, ey - ny * BIG - dy * BIG],
+    [ex + nx * BIG - dx * BIG, ey + ny * BIG - dy * BIG],
+  ];
+  return `polygon(${quad
+    .map(([px, py]) => `${((px / width) * 100).toFixed(2)}% ${((py / height) * 100).toFixed(2)}%`)
+    .join(", ")})`;
+}
+
 /** How long the pen takes over the stroke that frame `i` adds. */
 function strokeMs(strokes: ProjectObject["strokes"], i: number): number {
   const s = strokes?.[i];
   if (!s) return STROKE_MIN_MS;
-  return Math.min(STROKE_MAX_MS, Math.max(STROKE_MIN_MS, (s.r / PEN_PX_PER_S) * 1000));
+  /* The distance the pen covers, which is `len` now that a stroke is swept
+     rather than bloomed; `r` is what it was when the reveal was a disc. */
+  const travel = s.len ?? s.r;
+  return Math.min(STROKE_MAX_MS, Math.max(STROKE_MIN_MS, (travel / PEN_PX_PER_S) * 1000));
 }
 
 /** One step of the cycle: which frame to show, how long to hold it, and —
@@ -441,7 +491,7 @@ export function ObjectFrames({
               transform: seat(i),
               clipPath:
                 drawn && i === shown && reveal < 1 && strokes?.[i]
-                  ? discFor(strokes[i]!, width, height, reveal)
+                  ? sweepFor(strokes[i]!, width, height, reveal)
                   : undefined,
             }}
             /* The frames that are on screen before anything animates: the

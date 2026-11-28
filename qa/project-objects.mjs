@@ -78,10 +78,10 @@ const LAST_HOLD_MS = 4200;
 const PAGES = [
   ["sprouts-farmers-market", 5, 620, false, true],
   ["corita-art-center", 4, 1500, false, true],
-  ["socal-earth", 4, 1500, false, true],
-  ["cultural-olympiad-poster", 5, 550, false, true],
+  ["socal-earth", 4, 1500, false, true, 1],
+  ["cultural-olympiad-poster", 5, 550, false, true, 2],
   ["valley-strong-credit-union", 7, 1600, true, false, 1],
-  ["more-work", 7, 56, false, false],
+  ["more-work", 7, 56, false, false, 1],
 ];
 
 {
@@ -281,9 +281,13 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0] of PAGES) {
   if (drawn) {
     const stacked = hero.some((s) => s.count > 1);
     if (!stacked) fail(slug, "a drawn object should keep earlier strokes on screen");
-    if (!clips.length) fail(slug, "a drawn object should be uncovered through a growing disc");
-    else if (!clips.some((c) => /circle\(0(\.0+)?%/.test(c)))
-      fail(slug, "each stroke should start from a point");
+    if (!clips.length) fail(slug, "a drawn object should be uncovered as it is drawn");
+    /* Either shape counts: a sweep (the pen travelling along the line) or
+       the disc it replaced, which is still the fallback for a stroke with
+       no measured direction. What must be true is that a stroke starts with
+       nothing of itself on screen. */
+    else if (!clips.some((c) => /^polygon\(/.test(c) || /circle\(0(\.0+)?%/.test(c)))
+      fail(slug, "each stroke should start before the pen has moved");
   } else {
     const multi = hero.filter((s) => s.count > 1).length;
     if (multi) fail(slug, `${multi} samples had more than one frame visible — frames must CUT`);

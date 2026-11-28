@@ -60,7 +60,7 @@ export type FrameAnimation = {
    *
    * Measured, not placed by eye: tools/project-animations/stroke_reveals.py.
    */
-  strokes?: ({ x: number; y: number; r: number } | null)[];
+  strokes?: ({ x: number; y: number; r: number; dir?: number; len?: number } | null)[];
   /**
    * What the object does as each frame lands on the home grid, in place of
    * the plain rock. See components/home/objectFlourishes.ts.
@@ -178,6 +178,36 @@ export type FrameAnimation = {
   barFrame?: number;
 };
 
+/*
+ * HOW SMALL AN OPENING FRAME IS ALLOWED TO BE.
+ *
+ * 2026-11-27, Noah: "There's still a bit of weird floating around elements
+ * like the cultural olympiad poster flame icon. Make sure that there's not
+ * a blank space around the frame when it's smaller."
+ *
+ * `inkBottom` already puts every frame's ink on the page's rule, so nothing
+ * hangs in the air. What it cannot fix is a frame that is a sixth of the
+ * finished mark: the flame's first frame is 16% of the last by ink
+ * diagonal, so it sits correctly on the floor and still reads as a speck
+ * adrift in the space the finished flame will fill.
+ *
+ * The same measurement the bar uses (see `barFrame`), at a lower bar,
+ * because the page header is 367px where the bar is 33 and a frame that is
+ * half the finished mark reads perfectly well at that size:
+ *
+ *     sprouts        112  109  102  100  100
+ *     cac             51   65   71  100
+ *     socal-earth     22   41   71  100
+ *     olympics        16   32   66   85  100
+ *     ampersand       22   51   84   97   98  103  100
+ *
+ * Under 35% is a speck; the first frame at or over it opens the loop. That
+ * takes two frames off the flame and one each off the sun and the
+ * ampersand, and leaves Sprouts and Corita exactly as they were. The growth
+ * Noah asked for is still there — the flame still comes up from two thirds,
+ * the sun from 41% — it just no longer starts from nothing.
+ */
+
 export type ProjectObject = FrameAnimation & {
   /**
    * Rendered height as a fraction of the home grid's ROW height.
@@ -224,16 +254,43 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
        that stroke starts, and it comes back the moment anyone sets
        `baseFrame` to 1. */
     baseFrame: 2,
-    // Floor from its left end, each wall from the bottom, the left roof from
-    // its eave, the right roof from the peak, then the smile.
+    /* THE PEN TRAVELS ALONG THE LINE (2026-11-27). Noah: "The valley
+       strong icon still doesn't feel like it's being drawn. Rather it looks
+       like frames morphing into one another. A while ago we had the icon
+       look like each individual line around the house was being drawn."
+
+       It was uncovered through a disc growing out of `x,y`. For a short
+       mark that reads as a pen; for a 400-pixel floor it is a bloom that
+       opens in every direction at once, and a bloom over a line that is
+       already half there is exactly what "morphing" looks like.
+
+       `dir` and `len` turn it into a sweep instead: a straight edge, square
+       to the stroke, travelling `len` canvas pixels from `x,y` in the
+       direction `dir`. Nothing ahead of the edge is on screen, so the line
+       arrives end to end the way it was drawn.
+
+       BOTH NUMBERS ARE MEASURED, not eyeballed. For each frame the ink it
+       ADDS was isolated from the frame before it — discounting the pixels
+       that only thicken a line already there, which is anti-aliasing and
+       not a new stroke — and the direction is from the stroke's start to
+       that ink's centroid, the length the furthest it reaches along it:
+
+           floor        2.5deg   392px      left roof   -16.9deg   445px
+           left wall  -84.7deg   292px      right roof   26.8deg   353px
+           right wall -91.9deg   261px      smile       -50.9deg   240px
+
+       which is the floor left to right, both walls bottom to top, the left
+       roof up from its eave, the right roof down from the peak, and the
+       smile last. `r` is kept: it is what a sweep falls back to if `dir`
+       is ever missing, and it is the measurement the old reveal used. */
     strokes: [
       null,
-      { x: 141, y: 436, r: 400 },
-      { x: 128, y: 437, r: 300 },
-      { x: 518, y: 428, r: 269 },
-      { x: 44, y: 167, r: 330 },
-      { x: 344, y: 40, r: 353 },
-      { x: 330, y: 233, r: 67 },
+      { x: 141, y: 436, r: 400, dir: 2.5, len: 392 },
+      { x: 128, y: 437, r: 300, dir: -84.7, len: 292 },
+      { x: 518, y: 428, r: 269, dir: -91.9, len: 261 },
+      { x: 44, y: 167, r: 330, dir: -16.9, len: 445 },
+      { x: 344, y: 40, r: 353, dir: 26.8, len: 353 },
+      { x: 330, y: 233, r: 67, dir: -50.9, len: 240 },
     ],
   },
   "sprouts-farmers-market": {
@@ -264,6 +321,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 724,
     heightFraction: 0.37,
     heroFrame: 4,
+    baseFrame: 2,
     barFrame: 3,
     flourish: "burst",
     inkBottom: [426, 493, 588, 685],
@@ -275,6 +333,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 931,
     heightFraction: 0.428,
     heroFrame: 5,
+    baseFrame: 3,
     barFrame: 3,
     flourish: "flicker",
     inkBottom: [881, 881, 881, 881, 881],
@@ -302,6 +361,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 760,
     heightFraction: 0.395,
     heroFrame: 7,
+    baseFrame: 2,
     barFrame: 3,
     flourish: "none",
     inkBottom: [719, 720, 719, 719, 719, 720, 718],
