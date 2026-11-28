@@ -505,6 +505,24 @@ type Body = {
   anchorT: number;
   /** Furthest the body has strayed from its anchor during this window. */
   anchorMax: number;
+  /* PUT DOWN, as opposed to merely asleep (2026-11-27). Noah: "In general
+     make sure things come to a rest after being thrown."
+
+     The watchdog below could park a body and `topple` would start it again
+     on the very next frame, because the pose it is parked in is the same
+     precarious pose that made it topple in the first place. So a body that
+     rocked without getting anywhere rocked for ever: measured on Valley
+     Strong, one body of eleven still moving 461 frames out of the last
+     eight seconds of a twenty-five second watch, after being thrown.
+     Intermittent — thirty of thirty-one bodies across three pages stopped
+     inside four seconds — which is why a seven-second watch (qa:throws)
+     never caught it.
+
+     Parked says the watchdog has had the last word, and only a disturbance
+     from OUTSIDE lifts it: a grab, a release, a neighbour arriving at
+     speed, a tilting phone. Ordinary contact does not, and did not before —
+     see the static-sleeper note in the pair pass. */
+  parked: boolean;
 };
 
 export function useDropField({
@@ -677,6 +695,7 @@ export function useDropField({
         anchorY: 0,
         anchorT: 0,
         anchorMax: 0,
+        parked: false,
       };
     });
     specs.forEach((spec, i) => {
@@ -831,6 +850,12 @@ export function useDropField({
 
     const topple = (b: Body, h: number, list: Body[]) => {
       if (b.spec.spin === false) return; // the hero icon stays upright
+      /* NOT ONCE THE WATCHDOG HAS PUT IT DOWN — see `parked`. This is the
+         same shape of problem propped() was written for, one step further
+         out: there, the torque fought a neighbour for ever; here it fights
+         the watchdog, winning the frame after every park. A body that is
+         rocking and getting nowhere has to be allowed to stop. */
+      if (b.parked) return;
       const hull = b.shape.hull;
       if (hull.length < 6) return;
       const rad = (b.rot * Math.PI) / 180;
@@ -932,6 +957,7 @@ export function useDropField({
       b.anchorY = b.y;
       b.anchorT = 0;
       b.anchorMax = 0;
+      b.parked = false;
     };
 
     const substep = (h: number) => {
@@ -1068,8 +1094,14 @@ export function useDropField({
             const aStatic = !disturbed && a.asleep && !a.held;
             const cStatic = !disturbed && c.asleep && !c.held;
             if (disturbed) {
-              if (!a.held) a.asleep = false;
-              if (!c.held) c.asleep = false;
+              if (!a.held) {
+                a.asleep = false;
+                a.parked = false;
+              }
+              if (!c.held) {
+                c.asleep = false;
+                c.parked = false;
+              }
             }
 
             // Mass by area, so a big object shoulders a small one aside.
@@ -1425,6 +1457,7 @@ export function useDropField({
           b.calm = 0;
           b.anchorT = 0;
           b.anchorMax = 0;
+          b.parked = true;
           settled(b);
         } else {
           // It went somewhere. Start a fresh window from where it is now.
@@ -1510,6 +1543,7 @@ export function useDropField({
               b.asleep = false;
               b.calm = 0;
               b.anchorT = 0;
+              b.parked = false;
             }
           }
         }
@@ -1542,6 +1576,7 @@ export function useDropField({
       const p = pointerPos(e);
       b.held = true;
       b.asleep = false;
+      b.parked = false;
       b.vx = 0;
       b.vy = 0;
       onHoldRef.current?.(idx, true);
@@ -1593,6 +1628,7 @@ export function useDropField({
       grabs.delete(e.pointerId);
       g.body.held = false;
       g.body.asleep = false;
+      g.body.parked = false;
       {
         const i = bodies.current.indexOf(g.body);
         if (i >= 0) onHoldRef.current?.(i, false);
@@ -1635,7 +1671,10 @@ export function useDropField({
       for (const b of bodies.current) {
         if (b === d || !b.released || b.held) continue;
         const dist = Math.hypot(b.x - d.x, b.y - d.y);
-        if (dist < bound(d) + bound(b) + 4) b.asleep = false;
+        if (dist < bound(d) + bound(b) + 4) {
+          b.asleep = false;
+          b.parked = false;
+        }
       }
     };
 

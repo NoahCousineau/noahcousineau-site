@@ -90,9 +90,47 @@ const TOPPLE_ACCEL = 1600;
  * about 24 degrees, which is roughly the nudge a thing gets from being
  * put down. (It was first set at 0.3 while chasing a hand that kept
  * standing at 273 degrees; that turned out to be the sleep check erasing
- * the torque — see the note there — not this threshold.) */
+ * the torque — see the note there — not this threshold.)
+ *
+ * AT 0.45 IT HAD NO SOLUTIONS AT ALL (2026-11-27). Noah: "make sure things
+ * eventually settle and come to a stop after being thrown." The hand never
+ * did, and this margin is why. Recomputed offline from the artwork's own
+ * alpha channel, with this file's maths and these constants, over all 360
+ * poses the hand can land in (qa/.handbalance.mjs): ZERO of them came back
+ * balanced. Not a few, not the narrow ones — none. 0.45 against a slack of
+ * 1.6 asks the centre of mass to sit 0.72 of its own height inside each end
+ * of the base, which is a tip angle of 36 degrees; a cube standing on its
+ * face only manages 45, and this hand's poses run 18 to 50. So the torque
+ * was on at every angle, between 160 and 700 deg/s^2 — and since `toppling`
+ * switches off the sleep check (see the note there), the hand was never
+ * once allowed to fall asleep. It was not a limit cycle at the edge of the
+ * margin. It was a rule with no answer, and a hand that could not stop.
+ *
+ * TWO REGIMES, because a single tip angle cannot do what is wanted here.
+ * The wrist-stand is not a knife edge — 0.35W of base under a centre of
+ * mass 0.39W up is a 24 degree tip angle, which is STEADIER than the pose
+ * the hand is designed to rest in at 18 degrees. Any threshold strict
+ * enough to reject it rejects everything, which is exactly how 0.45 came
+ * about. What separates them is not the tip angle but whether the thing is
+ * UP ON END: lying on its side the hand's centre of mass sits 0.26-0.28W
+ * above the floor, on its wrist 0.39-0.40W. So the margin is modest for a
+ * shape lying down and keeps the old aggressive value for one standing up,
+ * ramped between the two so the change of regime is not itself a trap.
+ *
+ * Measured over the same 360 poses, with the contact band below: 47 are
+ * balanced, in four runs — lying on either side (30..36, 163..170,
+ * -168..-164) and near its designed rest (-23..3) — and every pose in the
+ * wrist-stand band is still unbalanced, with a consistent sign across it
+ * so it goes over rather than being held there. */
 const TOPPLE_STABILITY = 0.04;
-const TOPPLE_TIP = 0.45;
+/** The modest margin, for a shape lying down: a tip angle of about 12
+ *  degrees once the slack is applied. */
+const TOPPLE_TIP = 0.13;
+/** The old aggressive one, kept for a shape standing on end — see above. */
+const TOPPLE_TIP_ON_END = 0.45;
+/** Centre-of-mass heights, in widths, between which one becomes the other. */
+const TOPPLE_ON_END_FROM = 0.3;
+const TOPPLE_ON_END_TO = 0.36;
 /* ONE MARGIN, NOT TWO (2026-10-20). This was briefly a separate, wider
  * margin for "may it sleep here" than for "is it being pushed" — which
  * left a limbo in between: a pose too precarious to settle in and not
@@ -101,6 +139,64 @@ const TOPPLE_TIP = 0.45;
  * so not-settled and being-pushed are the same condition and the only
  * place it can come to rest is one it would genuinely hold. */
 const TOPPLE_SETTLE_SLACK = 1.6;
+/* AND IT HAS TO END UP STILL (2026-11-27). Noah: "In general make sure
+ * things come to a rest after being thrown. I'm currently looking at the
+ * live site and the hand in the footer is jittering a bit after being
+ * thrown."
+ *
+ * It never came to rest at all. Measured on the footer hand — the only
+ * caller with `topple` on — over forty seconds after one throw, sampling
+ * the live transform every frame: it decays honestly for the first twelve
+ * seconds, down from a 356-degree tumble to a swing of about one degree,
+ * and then STOPS DECAYING. From 12s to 40s it held a steady rock of 1.1 to
+ * 4.2 degrees about 31.5, reversing ten to twenty-seven times every two
+ * seconds. Forever.
+ *
+ * That is a limit cycle, and the topple torque is driving it. Inside the
+ * stability margin there is no torque at all and outside it there is a
+ * large one, so a pose balanced near the edge of its own margin gets
+ * kicked back and forth across it — and `toppling` deliberately switches
+ * off both the roll-lock and the sleep check (see the notes at each), so
+ * for most of that cycle there is nothing left to take the energy out. The
+ * fix for a hand that stood bolt upright removed the only thing that
+ * stopped it moving.
+ *
+ * So: nothing is allowed to move in place indefinitely, whatever is
+ * pushing it. If the object has not got anywhere in this long, it is put
+ * down where it is. NET displacement from a reference pose, not per-frame
+ * movement — a rock moves every single frame and travels nowhere, which is
+ * exactly the thing that needs catching, and per-frame movement is what
+ * every existing check here already looks at.
+ *
+ * The window and the margin are set so that a REAL fall can never be
+ * mistaken for a rock. The gentlest topple this code produces is about 55
+ * deg/s^2 (measured, at the pose where the hand used to stand upright),
+ * which covers four degrees in 0.38s — a quarter of the window. Anything
+ * genuinely going over has left the margin four times before this can
+ * fire; anything still inside it after a second and a half is not going
+ * anywhere. useDropField has had this for the same reason since the pile
+ * learned to settle; the single-object throwable never did. */
+const SETTLE_WATCHDOG_S = 1.5;
+/* TWO MEASURES, NOT ONE — the same pair useDropField's watchdog uses, and
+ * for the same reason. "How far is it from where it was?" alone has to be
+ * set wide enough to cover the whole swing of the rock it is trying to
+ * catch, and that is wide enough to park something genuinely travelling
+ * slowly. Asking both questions lets each be set properly: DRIFT is where
+ * it ended up against where the window started, which a rock scores at
+ * nearly zero, and ESCAPE is the furthest it got in between, which is what
+ * a real fall blows through in a fraction of the window. */
+const SETTLE_DRIFT_PX = 1.5;
+const SETTLE_DRIFT_DEG = 1.5;
+/* Generous, because ESCAPE is not what keeps real motion safe — DRIFT is.
+ * Anything actually travelling has a large net displacement and fails the
+ * drift test outright; gravity here is several thousand px/s^2, so a body
+ * in flight clears this inside a tenth of a second. All escape does is
+ * refuse to park a window that wandered out and came back, and "wandered
+ * out and came back" is precisely a rock. Set tight, it put a ceiling on
+ * the size of rock the backstop could catch: measured at 10 degrees, two
+ * throws in twenty rocked wider than that and were never parked. */
+const SETTLE_ESCAPE_PX = 30;
+const SETTLE_ESCAPE_DEG = 30;
 
 export function useThrowable({
   elementRef,
@@ -186,6 +282,24 @@ export function useThrowable({
   const spin = useRef(0);
   const asleep = useRef(true);
   const dragging = useRef(false);
+  /* PUT DOWN, as opposed to merely asleep (see SETTLE_WATCHDOG_S). A
+     parked object is one the watchdog has stopped, and the topple is not
+     allowed to start it again — otherwise the frame after it is parked
+     finds the same overhang, wakes it, and the rock resumes. Everything
+     that disturbs the object from OUTSIDE — a grab, a release, a tilting
+     phone, a change of shape, a reset — clears it, so this only ever
+     silences the object's own argument with itself. */
+  const parked = useRef(false);
+  /** The pose the watchdog is measuring against, when it was taken, and the
+   *  furthest the object has strayed from it since. */
+  const settleFrom = useRef<{
+    t: number;
+    x: number;
+    y: number;
+    r: number;
+    maxPos: number;
+    maxRot: number;
+  } | null>(null);
   /* AN AUTHORED POSE IS NOT A SIMULATED ONE (2026-10-19). The pointing hand
      arrives at -6 degrees because that is where its fall animation puts it,
      and the toppling below promptly rotated it to -4.2 and called that
@@ -223,6 +337,8 @@ export function useThrowable({
     rot.current = deg;
     vel.current = { x: 0, y: 0 };
     spin.current = 0;
+    parked.current = false;
+    settleFrom.current = null;
   }, []);
 
   /** Put it back where it started, upright and still. */
@@ -233,6 +349,8 @@ export function useThrowable({
     spin.current = 0;
     asleep.current = true;
     everGrabbed.current = false;
+    parked.current = false;
+    settleFrom.current = null;
     const el = elementRef.current;
     if (el) el.style.transform = "translate(0px, 0px) rotate(0deg)";
   }, [elementRef]);
@@ -269,7 +387,10 @@ export function useThrowable({
        * the phone would change the direction of a force nothing was reading.
        * This is the same trap that made tilt look broken on the project
        * header once settling was added there. */
-      if (moved > 0.02) asleep.current = false;
+      if (moved > 0.02) {
+        asleep.current = false;
+        parked.current = false;
+      }
     });
   }, [tilt, enabled]);
 
@@ -358,7 +479,18 @@ export function useThrowable({
         const d = x * g.x + y * g.y;
         if (d > lowest) lowest = d;
       }
-      const tol = Math.max(1, W * 0.02);
+      /* HOW MUCH OF THE OUTLINE COUNTS AS TOUCHING THE FLOOR. Doubled from
+         2% on 2026-11-27. The hull is a convex hull of a few dozen points,
+         so a band this tight can hold a single vertex — and then the base
+         measures zero and the overhang jumps. Measured on the hand: a base
+         of 0.015W at 31 degrees and 0.646W at 33, with the overhang
+         swinging from -0.27 to +0.10 across those two degrees, which is a
+         rule reading its own sampling rather than the shape. A real edge
+         flattens a little against what it rests on; 4% of the width is
+         about a pixel and a half at the size these are drawn, and it takes
+         the number of balanced poses from 30 to 47 without widening the
+         base of anything that genuinely stands on a point. */
+      const tol = Math.max(1, W * 0.04);
       let lo = Infinity;
       let hi = -Infinity;
       for (let i = 0; i < hull.length; i += 2) {
@@ -377,8 +509,15 @@ export function useThrowable({
       /* `lowest` is the projection of the base along gravity from the
          pivot, and the pivot IS the centre of mass — so it is exactly the
          height of the centre of mass above the ground. */
-      const margin =
-        Math.max(W * TOPPLE_STABILITY, lowest * TOPPLE_TIP) * TOPPLE_SETTLE_SLACK * slack;
+      /* `lowest` is the height of the centre of mass above the floor, in
+         px, so this is the "is it up on end" ramp described at
+         TOPPLE_TIP. */
+      const onEnd = Math.min(
+        1,
+        Math.max(0, (lowest / W - TOPPLE_ON_END_FROM) / (TOPPLE_ON_END_TO - TOPPLE_ON_END_FROM))
+      );
+      const tip = TOPPLE_TIP + (TOPPLE_TIP_ON_END - TOPPLE_TIP) * onEnd;
+      const margin = Math.max(W * TOPPLE_STABILITY, lowest * tip) * TOPPLE_SETTLE_SLACK * slack;
       const beyondLow = lo + margin;
       const beyondHigh = hi - margin;
       if (beyondLow > 0 && beyondLow >= -beyondHigh) return beyondLow;
@@ -401,8 +540,14 @@ export function useThrowable({
     const io = new IntersectionObserver(
       ([e]) => {
         onScreen = e.isIntersecting;
-        // A gap spent off screen is not a gap the physics should integrate.
-        if (onScreen) lastTs.current = null;
+        // A gap spent off screen is not a gap the physics should integrate,
+        // nor one the settle watchdog should count as time spent going
+        // nowhere — an object mid-flight when it scrolled away would
+        // otherwise be parked the instant it came back.
+        if (onScreen) {
+          lastTs.current = null;
+          settleFrom.current = null;
+        }
       },
       { rootMargin: "10% 0px" }
     );
@@ -498,7 +643,11 @@ export function useThrowable({
            is stuck upright is by definition asleep, so a torque that only
            ran while it was already moving could never be the thing that
            knocks it over. This is also what wakes it. */
-        if (topple && everGrabbed.current && !dragging.current) {
+        /* NOT ONCE IT HAS BEEN PUT DOWN (see SETTLE_WATCHDOG_S). This is
+           the loop the watchdog exists to break: park the object and the
+           very next frame finds the same overhang under it, wakes it, and
+           the rock carries on. Only an outside disturbance un-parks it. */
+        if (topple && everGrabbed.current && !dragging.current && !parked.current) {
           const over = contactOverhang(r, W);
           if (over !== 0) {
             asleep.current = false;
@@ -557,6 +706,50 @@ export function useThrowable({
         }
       }
 
+      /* THE WATCHDOG, last — see SETTLE_WATCHDOG_S. It judges the pose
+         this frame actually ended in, after gravity, the collisions and
+         any topple have all had their say. */
+      if (dragging.current || asleep.current) {
+        settleFrom.current = null;
+      } else {
+        const mark = () => {
+          settleFrom.current = {
+            t: ts,
+            x: pos.current.x,
+            y: pos.current.y,
+            r: rot.current,
+            maxPos: 0,
+            maxRot: 0,
+          };
+        };
+        const from = settleFrom.current;
+        if (!from) mark();
+        else {
+          const away = Math.hypot(pos.current.x - from.x, pos.current.y - from.y);
+          const turned = Math.abs(rot.current - from.r);
+          if (away > from.maxPos) from.maxPos = away;
+          if (turned > from.maxRot) from.maxRot = turned;
+          /* Judged at the END of a full window, and a window that fails
+             starts a fresh one — so every verdict is reached over the same
+             span of time, rather than the test becoming an instant-by-
+             instant one against an ever-older pose. */
+          if (ts - from.t >= SETTLE_WATCHDOG_S * 1000) {
+            if (
+              away <= SETTLE_DRIFT_PX &&
+              turned <= SETTLE_DRIFT_DEG &&
+              from.maxPos <= SETTLE_ESCAPE_PX &&
+              from.maxRot <= SETTLE_ESCAPE_DEG
+            ) {
+              vel.current = { x: 0, y: 0 };
+              spin.current = 0;
+              asleep.current = true;
+              parked.current = true;
+              settleFrom.current = null;
+            } else mark();
+          }
+        }
+      }
+
       if (toppling || !idle || before.x !== pos.current.x || before.y !== pos.current.y) apply();
     };
 
@@ -583,6 +776,7 @@ export function useThrowable({
       samples.current = [{ ...p, t: performance.now() }];
       vel.current = { x: 0, y: 0 };
       asleep.current = false;
+      parked.current = false;
       try {
         el.setPointerCapture(e.pointerId);
       } catch {
@@ -661,6 +855,7 @@ export function useThrowable({
       }
       samples.current = [];
       asleep.current = false;
+      parked.current = false;
     };
 
     if (draggable) {
@@ -693,6 +888,7 @@ export function useThrowable({
    *  its smaller self happened to rest. */
   const wake = useCallback(() => {
     asleep.current = false;
+    parked.current = false;
   }, []);
 
   /* `wake`, but only for an object that has been MOVED off where it was
@@ -714,6 +910,7 @@ export function useThrowable({
   const wakeIfMoved = useCallback(() => {
     if (Math.hypot(pos.current.x, pos.current.y) > 0.5 || Math.abs(rot.current) > 0.1) {
       asleep.current = false;
+      parked.current = false;
     }
   }, []);
 

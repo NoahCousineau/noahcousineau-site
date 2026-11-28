@@ -83,6 +83,10 @@ npm run qa:objects       # each project page's mark loops, nudges, holds when gr
 # qa/.settlejitter.mjs and qa/.firstcut.mjs (run directly) answer "is the
 # header jittery?" and "how soon does the mark start?" — both record from
 # BEFORE the page's own scripts, which is the only way to see the drop.
+# qa/.restafterthrow.mjs, .handpose.mjs, .handrock.mjs, .pilerest.mjs,
+# .pilestuck.mjs and .handbalance.mjs answer "does a THROWN thing stop?"
+# — see the note below. .handbalance.mjs needs no server: it recomputes
+# the balance rule offline from the artwork's own alpha channel.
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and
@@ -215,6 +219,50 @@ size and the page reserves that as margin; without it the "return to safety"
 link sat on top of the bottom arc, which a screenshot did not make obvious and
 a measurement did. `npm run qa:404` covers all of it, with the home page as a
 control so it cannot pass by simply never seeing the screen.
+
+## Everything has to come to rest after a throw
+
+Noah, 2026-11-27: "In general make sure things come to a rest after being
+thrown." Two separate things could not, and the same shape of bug was behind
+both: a balance rule that declares a pose precarious, a topple torque that
+therefore never switches off, and a sleep check that is gated on the topple
+being quiet. Nothing ever stops.
+
+**The footer hand could not rest in ANY pose.** `TOPPLE_TIP` in
+`lib/useThrowable.ts` was asking the centre of mass to sit 0.72 of its own
+height inside each end of the base — a 36-degree tip angle, where a cube on
+its face manages 45. Recomputed offline over all 360 poses the hand can land
+in, zero came back balanced, so the torque ran at 160-700 deg/s² at every
+angle forever. It is two regimes now: a modest margin for a shape lying
+down, the old aggressive one for a shape up on end, ramped between. That
+distinction, and not the tip angle, is what separates "lying on its side"
+from "standing on its wrist" — the wrist-stand is genuinely the steadier of
+the two, which is why no single threshold could reject it and leave anything
+else standing.
+
+**One body of the header pile in thirty-one** had the same argument with its
+own watchdog: the watchdog parked it, `topple()` found the same precarious
+pose the next frame and woke it again. `parked` on a Body is the watchdog
+having the last word, and only an outside disturbance lifts it. Same idea as
+`propped()` one step out — see the note there.
+
+**Both files now have a settle watchdog**, and `useThrowable`'s is new: if a
+thing has not got anywhere in 1.5s it is put down where it is, whatever is
+pushing it. It is a backstop, not the mechanism — with the balance rule
+fixed, the ordinary sleep path does the work.
+
+WHY A SEVEN-SECOND TEST NEVER CAUGHT ANY OF THIS: `qa:throws` watches a
+thrown object for 7s and reports when it last moved, which is the right
+question for "how long does it take to settle" and useless for "does it
+settle at all". The hand was still rocking at 40 seconds. Measure a throw
+over tens of seconds, not a few.
+
+Rejected, with the measurement, so it is not tried again: contact damping on
+the topple (plausible — a toppling object is rubbing on the floor and had no
+damping at all) stops everything but leaves the hand resting on its wrist in
+2 of 20 throws, because it weakens the topple enough that the watchdog parks
+it mid-tip. Fixing the balance rule gives 20 of 20 stopping, none of them
+upright, and a median of 5.4s against 7.5s.
 
 ## Verification habit
 
