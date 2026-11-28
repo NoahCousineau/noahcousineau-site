@@ -78,10 +78,10 @@ const LAST_HOLD_MS = 4200;
 const PAGES = [
   ["sprouts-farmers-market", 5, 620, false, true],
   ["corita-art-center", 4, 1500, false, true],
-  ["socal-earth", 4, 1500, false, true, 1],
-  ["cultural-olympiad-poster", 5, 550, false, true, 2],
+  ["socal-earth", 4, 1500, false, true],
+  ["cultural-olympiad-poster", 5, 550, false, true],
   ["valley-strong-credit-union", 7, 1600, true, false, 1],
-  ["more-work", 7, 56, false, false, 1],
+  ["more-work", 7, 56, false, false],
 ];
 
 {

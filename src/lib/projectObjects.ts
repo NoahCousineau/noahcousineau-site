@@ -179,33 +179,26 @@ export type FrameAnimation = {
 };
 
 /*
- * HOW SMALL AN OPENING FRAME IS ALLOWED TO BE.
+ * AND IT IS ALLOWED TO BE TINY (2026-11-28).
  *
- * 2026-11-27, Noah: "There's still a bit of weird floating around elements
- * like the cultural olympiad poster flame icon. Make sure that there's not
- * a blank space around the frame when it's smaller."
+ * There was a rule here for a day that stopped the page header opening on
+ * a frame under 35% of the finished mark, because Noah had said of the
+ * flame: "Make sure that there's not a blank space around the frame when
+ * it's smaller." Read as "never show it small", which it was, that took
+ * the first two frames off the flame and one each off the sun and the
+ * ampersand.
  *
- * `inkBottom` already puts every frame's ink on the page's rule, so nothing
- * hangs in the air. What it cannot fix is a frame that is a sixth of the
- * finished mark: the flame's first frame is 16% of the last by ink
- * diagonal, so it sits correctly on the floor and still reads as a speck
- * adrift in the space the finished flame will fill.
+ * Wrong reading. Noah, the next morning: "The flame for the cultural
+ * olympiad page isn't going to its smallest size. Let's make sure this
+ * happens. The same thing for the SoCal Earth sun icon." The growth IS the
+ * animation — the sun starting as a dot is the thing he asked for in the
+ * first place — and what he wanted fixed was the frame floating in blank
+ * space, which `inkBottom` and `seat()` already handle by putting every
+ * frame's ink on the page's rule.
  *
- * The same measurement the bar uses (see `barFrame`), at a lower bar,
- * because the page header is 367px where the bar is 33 and a frame that is
- * half the finished mark reads perfectly well at that size:
- *
- *     sprouts        112  109  102  100  100
- *     cac             51   65   71  100
- *     socal-earth     22   41   71  100
- *     olympics        16   32   66   85  100
- *     ampersand       22   51   84   97   98  103  100
- *
- * Under 35% is a speck; the first frame at or over it opens the loop. That
- * takes two frames off the flame and one each off the sun and the
- * ampersand, and leaves Sprouts and Corita exactly as they were. The growth
- * Noah asked for is still there — the flame still comes up from two thirds,
- * the sun from 41% — it just no longer starts from nothing.
+ * So the header plays every frame from frame 1 again. `barFrame` stays:
+ * that is the 33px mark in the top-left, where a frame at a sixth of the
+ * finished size really is a speck, and it has not been complained about.
  */
 
 export type ProjectObject = FrameAnimation & {
@@ -321,7 +314,6 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 724,
     heightFraction: 0.37,
     heroFrame: 4,
-    baseFrame: 2,
     barFrame: 3,
     flourish: "burst",
     inkBottom: [426, 493, 588, 685],
@@ -333,7 +325,6 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 931,
     heightFraction: 0.428,
     heroFrame: 5,
-    baseFrame: 3,
     barFrame: 3,
     flourish: "flicker",
     inkBottom: [881, 881, 881, 881, 881],
@@ -361,7 +352,6 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 760,
     heightFraction: 0.395,
     heroFrame: 7,
-    baseFrame: 2,
     barFrame: 3,
     flourish: "none",
     inkBottom: [719, 720, 719, 719, 719, 720, 718],
