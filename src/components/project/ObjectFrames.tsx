@@ -146,13 +146,15 @@ type Step = { frame: number; hold: number; nudge: boolean; finale: boolean; draw
 function buildCycle(
   frameCount: number,
   frameMs: number,
-  strokes: ProjectObject["strokes"]
+  strokes: ProjectObject["strokes"],
+  /** Index of the frame the cycle opens on and rewinds to — see `baseFrame`. */
+  base = 0
 ): Step[] {
   const drawn = !!strokes;
   const steps: Step[] = [
-    { frame: 0, hold: FIRST_HOLD_MS, nudge: false, finale: false, draw: 0 },
+    { frame: base, hold: FIRST_HOLD_MS, nudge: false, finale: false, draw: 0 },
   ];
-  for (let i = 1; i < frameCount; i++) {
+  for (let i = base + 1; i < frameCount; i++) {
     const last = i === frameCount - 1;
     const draw = drawn ? strokeMs(strokes, i) : 0;
     steps.push({
@@ -165,8 +167,11 @@ function buildCycle(
       draw,
     });
   }
-  /* Backwards in quick whole steps — a rewind, like the grid's. */
-  for (let i = frameCount - 2; i >= 0; i--)
+  /* Backwards in quick whole steps — a rewind, like the grid's. It stops
+     at the base frame, not at frame 0: rewinding past it would uncover the
+     bare opening frame for a sixteenth of a second every loop, which is
+     the thing `baseFrame` exists to keep off the screen. */
+  for (let i = frameCount - 2; i >= base; i--)
     steps.push({ frame: i, hold: REWIND_MS, nudge: false, finale: false, draw: 0 });
   return steps;
 }
@@ -178,17 +183,25 @@ export function ObjectFrames({
   /** Nothing runs until this is true (the object has landed, the bar has
    *  arrived). Frame 1 shows in the meantime. */
   playing = true,
+  openAt,
   className = "",
   style,
 }: {
   object: ProjectObject;
   paused?: boolean;
   playing?: boolean;
+  /** Override where the loop opens, 1-based. The bar passes `barFrame`. */
+  openAt?: number;
   className?: string;
   style?: React.CSSProperties;
 }) {
   const { frames, width, height, heroFrame, strokes, inkBottom } = object;
   const drawn = !!strokes;
+  /** Where the cycle opens and rewinds to. See `baseFrame` in projectObjects. */
+  const base = Math.min(
+    Math.max((openAt ?? object.baseFrame ?? 1) - 1, 0),
+    frames.length - 1
+  );
 
   /* SEAT EVERY FRAME ON THE SAME LINE (2026-11-27). Noah: "the small flame
      should be on the bottom like the rest of the icons. As it animates and
@@ -211,7 +224,7 @@ export function ObjectFrames({
   const nudgeKind = drawn || object.flourish === "none" ? null : (object.flourish ?? "rock");
   const reduced = useReducedMotion();
 
-  const [shown, setShown] = useState(0);
+  const [shown, setShown] = useState(base);
   /** How far the current frame has been drawn on, 0..1. Only for `strokes`. */
   const [reveal, setReveal] = useState(1);
 
@@ -225,14 +238,14 @@ export function ObjectFrames({
   /** Has the opening frame been held once? See OPENING_HOLD_MS. */
   const opened = useRef(false);
   const pausedRef = useRef(paused);
-  const cycle = useRef<Step[]>(buildCycle(frames.length, frameMs, strokes));
+  const cycle = useRef<Step[]>(buildCycle(frames.length, frameMs, strokes, base));
 
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
   useEffect(() => {
-    cycle.current = buildCycle(frames.length, frameMs, strokes);
-  }, [frames.length, frameMs, strokes]);
+    cycle.current = buildCycle(frames.length, frameMs, strokes, base);
+  }, [base, frames.length, frameMs, strokes]);
 
   const stopAnims = useCallback(() => {
     anims.current.forEach((a) => a.cancel());
@@ -431,7 +444,10 @@ export function ObjectFrames({
                   ? discFor(strokes[i]!, width, height, reveal)
                   : undefined,
             }}
-            priority={i === 0 || i === heroFrame - 1}
+            /* The frames that are on screen before anything animates: the
+               one the cycle opens on, every frame stacked under it, and the
+               finished drawing the object rests on. */
+            priority={i <= base || i === heroFrame - 1}
           />
         ))}
       </div>

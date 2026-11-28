@@ -62,16 +62,25 @@ const LAND_TIMEOUT_MS = Number(process.env.LAND_MS || 75000);
 const FIRST_HOLD_MS = 2600;
 const LAST_HOLD_MS = 4200;
 
-/** slug -> [frames, frameMs, drawn?, nudges?] — from src/lib/projectObjects.ts.
- *  `more-work` sets flourish "none" (its seven frames go by in a third of a
- *  second, too fast for a nudge to land), and a drawn object is drawn rather
- *  than nudged — so neither is expected to move its wrapper. */
+/** slug -> [frames, frameMs, drawn?, nudges?, base?] — from
+ *  src/lib/projectObjects.ts. `more-work` sets flourish "none" (its seven
+ *  frames go by in a third of a second, too fast for a nudge to land), and a
+ *  drawn object is drawn rather than nudged — so neither is expected to move
+ *  its wrapper.
+ *
+ *  `base` is the object's `baseFrame` as a 0-BASED index: the frame the
+ *  cycle opens on and rewinds to, which is 0 for everything except Valley
+ *  Strong. It is not cosmetic here — a cycle is counted as "reached the top,
+ *  then came all the way back", and "all the way back" means back to the
+ *  base. Looking for frame 0 instead reported a mark that loops perfectly
+ *  well as "not looping", because the lone opening frame it was watching for
+ *  is exactly the one `baseFrame` exists to keep off the screen. */
 const PAGES = [
   ["sprouts-farmers-market", 5, 620, false, true],
   ["corita-art-center", 4, 1500, false, true],
   ["socal-earth", 4, 1500, false, true],
   ["cultural-olympiad-poster", 5, 550, false, true],
-  ["valley-strong-credit-union", 7, 1600, true, false],
+  ["valley-strong-credit-union", 7, 1600, true, false, 1],
   ["more-work", 7, 56, false, false],
 ];
 
@@ -143,7 +152,7 @@ const fail = (slug, msg) => {
   failures++;
 };
 
-for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
+for (const [slug, frameCount, frameMs, drawn, nudges, base = 0] of PAGES) {
   const before = failures;
   const page = await ctx.newPage();
   await page.goto(`${BASE}/${slug}`, { waitUntil: "domcontentloaded" });
@@ -192,7 +201,7 @@ for (const [slug, frameCount, frameMs, drawn, nudges] of PAGES) {
   let peaked = false;
   for (const s2 of hero) {
     if (s2.top === frameCount - 1) peaked = true;
-    else if (s2.top === 0 && peaked) {
+    else if (s2.top === base && peaked) {
       runs++;
       peaked = false;
     }

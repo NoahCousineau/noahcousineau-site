@@ -115,6 +115,67 @@ export type FrameAnimation = {
    * out here on purpose.
    */
   inkBottom?: number[];
+  /**
+   * The frame the drawing STARTS from, 1-based. Default 1 — the whole set
+   * is drawn.
+   *
+   * 2026-11-27, Noah, on the Valley Strong mark: "We still have this
+   * floating like earlier. Please correct this and also make sure it has
+   * the drawn animation like we had before."
+   *
+   * Its frame 1 is the stick figure alone, and the figure's feet are drawn
+   * 28 canvas pixels above where the floor line will go. The body is
+   * seated on the finished sheet (ProjectHeader passes `heroFrame` as the
+   * silhouette — one outline for a drawing, see ProjectFrameAnimation),
+   * so with only frame 1 showing, the figure hung 18px clear of the
+   * header's rule with nothing underneath it, and held there for the whole
+   * FIRST_HOLD_MS at the top of every loop. Measured on the built page:
+   * rule at y 785.9, the drawing's floor line at 785.9 — dead on it — and
+   * the figure's feet at 767.6.
+   *
+   * Starting at frame 2 means the ground is already under the figure when
+   * the loop opens, and the walls, roof and smile are drawn around them.
+   * Noah chose this over drawing the ground in quickly: nothing ever hangs
+   * in the air, at the cost of the beat where the ground arrives.
+   */
+  baseFrame?: number;
+  /**
+   * Where the loop opens in the BAR, 1-based, when that should be later
+   * than `baseFrame`. Default: `baseFrame`.
+   *
+   * 2026-11-27, Noah, on a screen recording of the SoCal Earth page: "the
+   * orange sun icon in SoCal Earth is floating above with empty space
+   * around it. This shouldn't be the case."
+   *
+   * The sun is right in the page header — it stands on the page's rule, and
+   * the seating check in qa/project-objects.mjs measures every frame onto
+   * one line. The bar mark is a different problem with the same symptom.
+   * It is 33px across and has no floor at all: `.proj-bar-symbol` is
+   * centred on the chrome's centreline beside the © and the title. At that
+   * size a frame that is a fraction of the finished mark is a speck adrift
+   * in an empty box.
+   *
+   * MEASURED, not judged by eye. Each frame's ink box, as a share of the
+   * finished frame's, by diagonal:
+   *
+   *     sprouts        112  109  102  100  100     (the apple is eaten, so it shrinks)
+   *     cac             51   65   71  100
+   *     socal-earth     22   41   71  100
+   *     olympics        16   32   66   85  100
+   *     ampersand       22   51   84   97   98  103  100
+   *     valley-strong   39   66   69   70   86  100  100
+   *
+   * The break in that data is between 51% and 65%, so the bar opens at the
+   * first frame at 60% or more — 20px of the 33, where 51% is 17 and SoCal
+   * Earth's opening dot is 7. Noah chose this over showing a still mark or
+   * blowing every frame up to fill the box: "start it past the tiny
+   * frames", so the bar keeps the animation he asked for on the 27th and
+   * never shows the stages that do not read at that size.
+   *
+   * The PAGE HEADER is untouched by this and still plays every frame from
+   * `baseFrame`: at 367px the dot is a sun rising, not a speck.
+   */
+  barFrame?: number;
 };
 
 export type ProjectObject = FrameAnimation & {
@@ -156,6 +217,13 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     heightFraction: 0.315,
     heroFrame: 7,
     style: "draw",
+    /* OPENS WITH THE GROUND ALREADY UNDER THE FIGURE — see `baseFrame`.
+       Frames 1 and 2 are therefore both on screen from the first moment of
+       the loop, and the floor's own stroke below is never played. It is
+       left in place rather than deleted: it is the measurement of where
+       that stroke starts, and it comes back the moment anyone sets
+       `baseFrame` to 1. */
+    baseFrame: 2,
     // Floor from its left end, each wall from the bottom, the left roof from
     // its eave, the right roof from the peak, then the smile.
     strokes: [
@@ -185,6 +253,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 714,
     heightFraction: 0.367,
     heroFrame: 4,
+    barFrame: 2,
     flourish: "beat",
     inkBottom: [519, 551, 575, 675],
     frameMs: 1500,
@@ -195,6 +264,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 724,
     heightFraction: 0.37,
     heroFrame: 4,
+    barFrame: 3,
     flourish: "burst",
     inkBottom: [426, 493, 588, 685],
     frameMs: 1500,
@@ -205,6 +275,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 931,
     heightFraction: 0.428,
     heroFrame: 5,
+    barFrame: 3,
     flourish: "flicker",
     inkBottom: [881, 881, 881, 881, 881],
     // Catches fast, like a flame does — Noah: "speed up the flame of the
@@ -231,6 +302,7 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 760,
     heightFraction: 0.395,
     heroFrame: 7,
+    barFrame: 3,
     flourish: "none",
     inkBottom: [719, 720, 719, 719, 719, 720, 718],
     frameMs: 56,

@@ -105,7 +105,15 @@ export function ProjectBarHead({ slug, title }: { slug: string; title: string })
             it to have been round twice before anyone can see it. Nothing
             here is draggable, so it never pauses. */}
         {object && (
-          <ObjectFrames object={object} playing={arrived} className="proj-bar-symbol" />
+          <ObjectFrames
+            object={object}
+            playing={arrived}
+            /* AND IT SKIPS THE STAGES THAT DO NOT READ AT 33px — see
+               `barFrame` in projectObjects.ts for the measurement and for
+               Noah's recording of the SoCal Earth sun that prompted it. */
+            openAt={object.barFrame ?? object.baseFrame}
+            className="proj-bar-symbol"
+          />
         )}
         {/* THE SECTION TITLE'S SIZE AND FACE, BOLD (2026-10-19). Noah: "make
             sure on desktop that the page title is the same type size and
