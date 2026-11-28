@@ -730,6 +730,7 @@ export function ProjectGroup({
                               right: `calc(calc(var(--u) * -${GAP_UNITS / 2}) - calc(${RULE_WEIGHT_CSS} / 2))`,
                               width: RULE_WEIGHT_CSS,
                               background: "var(--color-ink)",
+                              zIndex: 2,
                             }}
                           />
                         )}
@@ -747,8 +748,22 @@ export function ProjectGroup({
                       <Cell cell={cell} aspect={row.aspect} slug={slug} bgColor={bgColor} groupAlt={imageAlt} sizes={cellSizes(row, cell)} />
                       {j > 0 && (
                         <div
+                          /* ABOVE THE MEDIA, EXPLICITLY (2026-11-27). Noah,
+                             on the Sprouts row: "The video is still showing
+                             on the left side just a bit on desktop."
+
+                             Paint order said the seam already won — it is a
+                             later sibling, and hit-testing the built page
+                             put the seam on top at every point along it. But
+                             a <video> gets its own compositing layer, and a
+                             layer promoted out of the paint order can come
+                             back over a plain sibling div; the symptom is a
+                             sliver of the video showing through the strip
+                             the seam is supposed to cover. An explicit
+                             z-index settles it in the stacking context
+                             rather than leaving it to the compositor. */
                           className="js-cell-seam absolute top-0 left-0 h-full"
-                          style={{ width: RULE_WEIGHT_CSS, background: "var(--color-ink)" }}
+                          style={{ width: RULE_WEIGHT_CSS, background: "var(--color-ink)", zIndex: 2 }}
                         />
                       )}
                     </div>
