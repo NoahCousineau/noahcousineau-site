@@ -87,6 +87,16 @@ npm run qa:objects       # each project page's mark loops, nudges, holds when gr
 # .pilestuck.mjs and .handbalance.mjs answer "does a THROWN thing stop?"
 # — see the note below. .handbalance.mjs needs no server: it recomputes
 # the balance rule offline from the artwork's own alpha channel.
+# qa/.gaps.mjs, .pocket.mjs and .edge.mjs answer "is there empty space
+# around the mark?" — .gaps.mjs prints the gap between every pair of
+# neighbours along the rule over several loads, so the mark's own gaps can
+# be read against the pile's; .pocket.mjs holds one page on one frame and
+# shoots it; .edge.mjs asks whether the finished mark overflows the header.
+# All three read the DECODED ALPHA through each element's own transform, so
+# a tilted body is measured where its ink lands and not by its axis-aligned
+# box — the first version of .pocket.mjs did the latter and reported a
+# seated sun as floating 257px. qa/.phoneshot.mjs shoots the header at a
+# phone width and in dark mode.
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and
@@ -405,10 +415,141 @@ the finished flame's footprint: at frame 1 it paints 28px of ink inside a
 204px pocket, standing 144px clear of the object on its left and 61px clear
 of the one on its right. That is not a registration error -- the flame is
 broad at its base (425 canvas px wide in the bottom tenth of its height), so
-it genuinely needs that room when finished. Closing it means either letting
-the grown flame overlap its neighbours (the pile already overlaps by 16-73px
-everywhere else) or letting the pile move as the mark grows. Both are
-Noah's call, not a tuning job.
+it genuinely needs that room when finished. **That pocket is closed now --
+see the next section.**
+
+## The pile packs around the mark it can see, not the one it will become
+
+Noah, 2026-11-28: "There is still empty floating space around icons like the
+soCal Earth sun when it's at it's smallest. Please work harder on fixing
+this." The third report of the same symptom, after `inkBottom` fixed the
+vertical half of it and `barFrame` fixed the 33px bar.
+
+**What was left was horizontal, and it was the collision outline.** A mark's
+outline was measured once, from its FINISHED frame, while `ObjectFrames`
+opens on `baseFrame` and stays there until the body lands -- so the mark
+fell, bounced and settled as a 78px dot while colliding as a 331px sun.
+It was also the LAST body released, arriving on a pile that had already
+settled, so that outline did not merely sit unused: it shoved a sun-sized
+hole into the pile and the dot was then painted in the middle of it.
+
+**The size of the hole is exact, not sampled.** The mark's outline was its
+finished frame, so the space it held open was the finished frame's; the
+picture inside it was the opening frame. The difference is the hole, per
+side:
+
+                 finished  frame 1   reserved per side   at 1440px wide
+    socal-earth       625      148            238                126px
+    olympics          602       83            260                124px
+    ampersand         603      139            232                125px
+    cac               624      316            154                 82px
+
+(Canvas pixels, from the artwork's own alpha; the last column is those
+scaled by the header's own `ICON_SCALE`, so it is what a reader sees on a
+1440px window.)
+
+Afterwards, measured over eight loads as gaps between neighbours along the
+rule -- the decoded alpha of every object, read through its full transform
+chain -- the sun's own median gap is **0px against the pile's -5px**: it
+packs like everything else in it.
+
+**The flame is only half fixed, and that is the open item.** On
+/cultural-olympiad-poster the mark still sits at a median 47px gap against
+the pile's 4px. Its opening frame is a 40px sliver, so there is very little
+for anything to pack against, and nothing in a pile on a flat floor pulls a
+neighbour sideways into contact — the shapes come to rest wherever they
+land. Widening `spreadX` halves it and was reverted; see the note there.
+
+Four things had to move together, and each one is load-bearing:
+
+1. **The outline follows the picture.** `setShape` in `useDropField`, driven
+   by `onFrame` from `ObjectFrames`. It never wakes anything: the contact
+   pass already skips a pair that is asleep on both sides (see the note
+   above `RESTING_OVERLAP`), so a mark growing in a parked pile is drawn
+   over it rather than shoving it apart -- which it would otherwise do once
+   per loop until the hole came back. The pivot is seated with
+   `seatFraction`, the same shift the picture gets, and the body is moved by
+   the pivot's own delta so the PICTURE does not jump when the outline
+   under it changes.
+2. **The mark is released FIRST** (`delay: 0`), and lands before anything
+   else is let go (`MARK_HEAD_START_MS`). A small outline does not bridge a
+   gap the way a big one does: with the outline following the picture and
+   the mark still arriving last, the sun came to rest on top of the flower,
+   90px clear of the rule. First is not enough on its own either -- at one
+   stagger's head start a shape can arrive while the mark is still bouncing
+   and the mark lands on IT, which is how /more-work came to rest 41px up.
+   With 800ms to itself, the opening frame's ink sits 2px above the rule on
+   every page and every load measured, which is the sampling floor; the one
+   exception is Valley Strong's 20px, which is `baseFrame` and by design.
+   On an empty floor it lands on the rule, and the shapes then fall around
+   whatever size it is showing.
+   `landed` therefore waits for the WHOLE pile to rest, not just the mark --
+   a mark that grows while its neighbours are still awake pushes them away
+   and re-opens the hole. With a grace period under it, because "every body
+   has rested" is a promise the header cannot keep: `onRest` fires once per
+   body, on its first settle, so one object that never settles held Valley
+   Strong's mark on frame 2 of 7 for ever -- a dead header, which is a far
+   worse fault than a mark that animates into a pile still moving.
+3. **The sides and the mass measure what it will grow into** (`grownSrc`).
+   Walls first: measured against the opening frame, the sun rolled on until
+   its dot met the edge, leaving 108px of its finished self over the side of
+   the header. Mass second: mass here is area, so while it was a dot the sun
+   weighed a twentieth of itself and the first clay shape to land near it
+   shoved it across the header. What it is STANDING on stays the frame you
+   can see, or it would hang above the rule by the difference.
+4. **The mark paints BEHIND the shapes** (`behind`). Packed against the dot,
+   the grown mark covers what it packed against -- the sun rose and the
+   flower and the bird vanished behind it. Underneath, the same overlap
+   reads as depth. This one is a judgement call and is one line to flip.
+
+`behind` is a flag on the spec rather than only a z-index because **hit
+testing has to agree with paint order**. Every object is an `<img>` in a
+mostly transparent rectangle and the listener is per element, so the browser
+hands a pointerdown to the topmost BOX -- routinely something the reader can
+see straight through. With the mark underneath, anything overlapping it stole
+the grab, and `qa:objects` found the Corita heart still playing while it was
+supposedly being held. `onDown` now picks the frontmost body whose INK is
+under the cursor, falling back to the clicked element when the point is
+inside nobody.
+
+**The outline cannot answer that question**, which is why bodies now carry a
+coarse alpha mask as well. `radius` is the distance to the edge per bearing
+— a star-shaped approximation, and a star cannot have a hole in it, so a
+ray through the middle of a pencil-drawn laptop leaves by the far edge and
+the whole drawing reads as solid. That is the same limitation written up
+under "Why the icons can rest on air"; it is tolerable for collisions and
+not for a pointer, which is answering a question the reader answers with
+their eyes. 96 cells across is about 4px per cell at the sizes these render
+at, and the lookup allows a cell either way so a thin pencil line is still
+grabbable.
+
+`qa:objects` guards the two failure modes this arrived with, under "on the
+rule": the mark rests on the rule at its opening frame rather than perched
+on a neighbour, and the finished mark stays inside the header. Its grab now
+presses where the mark is actually VISIBLE — the frame on show, minus
+everything painted over it — rather than the centre of the mark's box,
+which was only ever reliable while the mark painted over everything.
+
+**All of that reads the decoded alpha through the element's FULL transform
+chain, measured with probes.** `getComputedStyle(img).transform` is only the
+<img>'s own — `seat()`'s translateY — while the physics writes its translate
+and rotate to an ancestor and the nudge writes another in between. Reading
+the img alone paints a tilted mark upright, which is how the grab check came
+to press bare canvas and report a mark "still playing" while held.
+`getBoxQuads` would answer this directly and is not in this Chrome, so three
+zero-size probes inside the picture's own container give the accumulated
+affine exactly. The same correction applies to `qa/.gaps.mjs` and
+`qa/.edge.mjs` — any earlier numbers from those scripts predate it.
+
+**What this costs, so it is a decision and not a surprise:** the finished
+mark now overlaps its neighbours by roughly half its growth, where before it
+reserved room for itself. That is the same trade in both directions -- the
+hole at the opening frame and the overlap at the finished one are the same
+number -- and it cannot be had both ways while the pile is static. The only
+third option is a pile that moves as the mark grows, which was rejected: a
+mark growing against parked bodies either shoves them permanently (the hole
+returns within one cycle) or needs a restoring force the floor does not
+have.
 
 ## A drawn mark is drawn, not dissolved
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import type { ProjectObject } from "@/lib/projectObjects";
+import { seatFraction, type ProjectObject } from "@/lib/projectObjects";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { IMAGE_QUALITY } from "./ProjectGroup";
 import {
@@ -276,6 +276,7 @@ export function ObjectFrames({
    *  arrived). Frame 1 shows in the meantime. */
   playing = true,
   openAt,
+  onFrame,
   className = "",
   style,
 }: {
@@ -284,6 +285,13 @@ export function ObjectFrames({
   playing?: boolean;
   /** Override where the loop opens, 1-based. The bar passes `barFrame`. */
   openAt?: number;
+  /**
+   * The frame now on screen, 0-based, whenever it changes and once on
+   * mount. The header gives the physics body the outline of the frame it is
+   * actually showing — see `setShape` in lib/useDropField. The bar passes
+   * nothing: it has no physics and no floor.
+   */
+  onFrame?: (index: number) => void;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -307,10 +315,9 @@ export function ObjectFrames({
      Never for a drawn object: its frames stack, and the differences between
      their ink bottoms are new strokes lower down the drawing, not drift. */
   const seat = (i: number) => {
-    if (drawn || !inkBottom) return undefined;
-    const dy = (inkBottom[heroFrame - 1] ?? 0) - (inkBottom[i] ?? 0);
-    if (!dy) return undefined;
-    return `translateY(${((dy / height) * 100).toFixed(3)}%)`;
+    const f = seatFraction(object, i);
+    if (!f) return undefined;
+    return `translateY(${(f * 100).toFixed(3)}%)`;
   };
   const frameMs = object.frameMs ?? 1600;
   const nudgeKind = drawn || object.flourish === "none" ? null : (object.flourish ?? "rock");
@@ -319,6 +326,16 @@ export function ObjectFrames({
   const [shown, setShown] = useState(base);
   /** How far the current frame has been drawn on, 0..1. Only for `strokes`. */
   const [reveal, setReveal] = useState(1);
+
+  /* In a ref so the report below depends on the FRAME and not on the
+     caller's inline function, which is new every render. */
+  const onFrameRef = useRef(onFrame);
+  useEffect(() => {
+    onFrameRef.current = onFrame;
+  }, [onFrame]);
+  useEffect(() => {
+    onFrameRef.current?.(shown);
+  }, [shown]);
 
   const rockRef = useRef<HTMLDivElement>(null);
   const imgRefs = useRef<(HTMLImageElement | null)[]>([]);

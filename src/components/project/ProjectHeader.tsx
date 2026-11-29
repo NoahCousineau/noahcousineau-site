@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ObjectFrames } from "./ObjectFrames";
 import Image from "next/image";
 import { ProjectIdBox, type Credit } from "./ProjectIdBox";
-import { PROJECT_OBJECTS } from "@/lib/projectObjects";
+import { PROJECT_OBJECTS, seatFraction } from "@/lib/projectObjects";
 import { HEADER_ICONS, type HeaderIcon } from "@/lib/headerIcons";
 import { useDropField, type DropSpec } from "@/lib/useDropField";
 import {
@@ -55,6 +55,22 @@ import { useIsPhone } from "@/lib/useIsPhone";
 const DROP_DELAY_MS = 1600;
 /** Gap between one object being released and the next. */
 const DROP_STAGGER_MS = 130;
+/** How long after the FIRST object settles the mark will wait for the rest
+ *  of the pile before starting anyway. See `onRest`. */
+const SETTLE_GRACE_MS = 9000;
+/**
+ * How long the mark gets to itself before the first shape is let go.
+ *
+ * "Released first" has to mean LANDED first, or it buys nothing: the
+ * shapes used to start 130ms behind it, which is less than the fall takes,
+ * so one could arrive while the mark was still bouncing and the mark would
+ * come to rest on top of it. Measured across six pages, four loads each,
+ * the opening frame's ink sits 2px above the rule — the sampling floor —
+ * everywhere except Valley Strong's 20px, which is `baseFrame` and by
+ * design. The failures were the outliers: 41px up on /more-work, with
+ * nothing but a clay shape under it.
+ */
+const MARK_HEAD_START_MS = 800;
 
 /* The hero icon's rendered width, relative to what the same object is drawn
  * at in a home-grid tile. 0.637 -> 0.72 (2026-08-23, per Noah: "have these
@@ -143,12 +159,23 @@ const KIND_MAX_FRACTION_OF_HERO: Record<HeaderIcon["kind"], number> = {
  * could land above or below it depending on the hero's own footprint. */
 const SIZE_TIERS_OF_KIND_MAX = [0.55, 0.75, 1.0];
 
-/* Loosely spread starting x's across the arena, leaving the hero's own
- * corner (right of ICON_X) less crowded — these are DROP positions, not
- * final resting places, so they only need to be a reasonable starting
+/* Loosely spread starting x's across the arena — these are DROP positions,
+ * not final resting places, so they only need to be a reasonable starting
  * spread rather than a precise layout. `jitter` is 0 for the deterministic
  * SSR/first-paint pass (see buildSpecs) and Math.random()-driven once the
- * client re-rolls after mount. */
+ * client re-rolls after mount.
+ *
+ * IT STILL CLEARS THE HERO'S CORNER, and that is a deliberate no (tried
+ * 2026-11-28, reverted the same day). With the mark now arriving first and
+ * at its OPENING size — the flame's is a 40px sliver — the cleared corner
+ * right of ICON_X is a hole beside a very small object, and widening this
+ * to 0.96 does close some of it: on /cultural-olympiad-poster the mark's
+ * median gap went from 56px to 33px over six loads. But the same nine
+ * shapes then cover more width, so the whole pile loosens — that page went
+ * from overlapping itself by a median of 21px to a median GAP of 4px, and
+ * the shot of it had 300px of white in the middle. Trading a hole beside
+ * the mark for holes all along the rule is not the fix Noah asked for. The
+ * flame's remaining gap is his call, not a tuning job. */
 function spreadX(n: number, jitter: () => number): number[] {
   const out: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -183,7 +210,11 @@ function buildSpecs(
   /* `style` is read for the hero's invert-on-dark — see the note where the
      hero spec is pushed below. */
   object: { width: number; height: number; style?: string } | undefined,
-  randomize: boolean
+  randomize: boolean,
+  /** Seating for the hero's own outline — see `iconPivotDy` below. */
+  iconPivotDy = 0,
+  /** The finished frame, which the sides and the mass measure. */
+  iconGrownSrc?: string
 ): DropSpec[] {
   const rand = randomize ? Math.random : () => 0.5;
   const xs = spreadX(icons.length, rand);
@@ -196,6 +227,22 @@ function buildSpecs(
   const heroW = iconWidth;
   const heroH = iconWidth / (heroAspect || 1);
 
+  /* THE MARK GOES FIRST NOW (2026-11-28). It used to be released last, after
+     the anonymous shapes had settled, and that is what made the hole Noah
+     kept seeing: a body arriving on a finished pile has to shove its way in,
+     so the mark reserved room for its FINISHED size and then painted its
+     opening frame — a 78px dot — in the middle of it.
+
+     Dropped first it lands on an empty floor, which also means it lands ON
+     THE RULE rather than perched on whatever happened to be under it (a
+     small outline does not bridge a gap the way a big one does — measured:
+     with the outline following the picture and the mark still arriving last,
+     the sun came to rest on top of the flower, 90px clear of the rule). The
+     shapes then fall around whatever size it is showing and pack against it.
+
+     The mark is still the LAST entry in the list — `heroIndex`, `onRest` and
+     the hero's own rendering all key off that — only its release time
+     changes. */
   const list: DropSpec[] = icons.map((icon, i) => {
     const aspect = icon.width / icon.height;
     const tier = randomize
@@ -224,7 +271,7 @@ function buildSpecs(
     return {
       x: xs[i],
       width,
-      delay: i * DROP_STAGGER_MS,
+      delay: MARK_HEAD_START_MS + i * DROP_STAGGER_MS,
       src: icon.src,
       aspect,
       invertOnDark: icon.kind === "pencil",
@@ -234,8 +281,24 @@ function buildSpecs(
     list.push({
       x: ICON_X,
       width: iconWidth,
-      delay: icons.length * DROP_STAGGER_MS,
+      delay: 0,
       src: iconSrc,
+      pivotDy: iconPivotDy,
+      grownSrc: iconGrownSrc,
+      /* THE MARK IS BEHIND THE SHAPES (2026-11-28). It was the last element
+         in the list, so it painted over everything, and once the pile was
+         allowed to pack against the mark's opening frame instead of its
+         finished one (see above) the grown mark covered what it had packed
+         against — the sun rose and the flower and the bird vanished behind
+         it. Underneath, the same overlap reads as depth: the shapes stand
+         in front of a sun bigger than they are, which is what a collage of
+         cut paper looks like anyway. Its own opening frame is not hidden by
+         this, because the shapes fall AFTER it and come to rest against it
+         rather than on top of it.
+
+         The hook needs to know, not just the stylesheet: hit testing has to
+         agree with paint order. See `behind` in lib/useDropField. */
+      behind: true,
       aspect: object ? object.width / object.height : 1,
       /* THE HERO ICON INVERTS TOO (2026-08-29). Noah: "on mobile and
        * desktop, the Valley Strong Hero Icon isn't turning white in dark
@@ -291,7 +354,32 @@ export default function ProjectHeader({
    * DOES tumble and lean like every other body here — "The objects will
    * drop with real physics and will be able to be moved around" names no
    * exception. */
-  const iconSrc = object ? object.frames[object.heroFrame - 1] : undefined;
+  /* THE OUTLINE IS THE FRAME IT FALLS PAINTING, NOT THE FINISHED ONE
+     (2026-11-28). Noah: "There is still empty floating space around icons
+     like the soCal Earth sun when it's at it's smallest."
+
+     ObjectFrames opens on `baseFrame` and stays there until the body lands
+     (`playing={landed}`), so the mark falls, bounces and settles as its
+     SMALLEST picture. Its outline was the finished frame's, and the mark is
+     the last body released onto a pile that has already settled, so the
+     sun arrived as a 78px dot wearing a 331px collider and wedged a
+     sun-sized hole into the pile around itself. Measured over five loads of
+     /socal-earth: every other pair along the rule overlapped by a median of
+     10px; the mark stood a median of 43px clear and up to 208px.
+
+     Starting from the opening frame means the pile closes around the dot.
+     `setShape` below then keeps the outline on whatever frame is showing,
+     so the mark grows over its neighbours rather than reserving room it is
+     not using yet. */
+  const openIndex = object
+    ? Math.min(Math.max((object.baseFrame ?? 1) - 1, 0), object.frames.length - 1)
+    : 0;
+  const iconSrc = object ? object.frames[openIndex] : undefined;
+  const iconPivotDy = object ? seatFraction(object, openIndex) : 0;
+  /** What the mark grows into: the header's sides and the pile's sense of
+   *  how heavy the mark is both measure this, never the frame of the
+   *  moment. See `grownSrc` in lib/useDropField. */
+  const iconGrownSrc = object ? object.frames[object.heroFrame - 1] : undefined;
   const iconScale = phone ? ICON_SCALE * PHONE_ICON_SCALE : ICON_SCALE;
   const iconWidth = object
     ? iconScale * ((object.heightFraction * object.width) / object.height)
@@ -325,8 +413,8 @@ export default function ProjectHeader({
   // loop. Memoizing the ARRAY itself (not just the function) is what
   // actually caches it.
   const deterministicSpecs = useMemo(
-    () => buildSpecs(icons, iconSrc, iconWidth, object, false),
-    [icons, iconSrc, iconWidth, object]
+    () => buildSpecs(icons, iconSrc, iconWidth, object, false, iconPivotDy, iconGrownSrc),
+    [icons, iconSrc, iconWidth, object, iconPivotDy, iconGrownSrc]
   );
   const getServerSnapshot = useCallback(() => deterministicSpecs, [deterministicSpecs]);
   /* What the cached specs above were built for; see getSnapshot. */
@@ -353,10 +441,10 @@ export default function ProjectHeader({
   const getSnapshot = useCallback(() => {
     if (!randomizedRef.current || randomKeyRef.current !== sizingKey) {
       randomKeyRef.current = sizingKey;
-      randomizedRef.current = buildSpecs(icons, iconSrc, iconWidth, object, true);
+      randomizedRef.current = buildSpecs(icons, iconSrc, iconWidth, object, true, iconPivotDy, iconGrownSrc);
     }
     return randomizedRef.current;
-  }, [icons, iconSrc, iconWidth, object, sizingKey]);
+  }, [icons, iconSrc, iconWidth, object, iconPivotDy, iconGrownSrc, sizingKey]);
   const subscribe = useCallback(() => () => {}, []);
   const liveSpecs = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
@@ -397,12 +485,41 @@ export default function ProjectHeader({
   const heroIndex = iconSrc ? liveSpecs.length - 1 : -1;
   const [landed, setLanded] = useState(false);
   const [heldByReader, setHeldByReader] = useState(false);
+  /* WHEN THE WHOLE PILE HAS SETTLED, not just the mark. The mark is now
+     released FIRST (see buildSpecs), so its own landing is no longer the
+     end of the drop — waiting on it alone would start the growth while the
+     shapes were still coming down, and a mark that grows into a pile that
+     is still awake shoves it apart, which is the hole this all exists to
+     close. The beat the reader sees is unchanged: the loop still opens the
+     moment the header stops moving.
+
+     WITH A FLOOR UNDER IT, because "every body has rested" is a promise
+     this component cannot keep. `onRest` fires once per body, on its FIRST
+     settle, so a single object that never settles once would hold the mark
+     on its opening frame for ever — which is exactly what happened on
+     Valley Strong: "only reached frame 2 of 7", "not looping", a dead
+     header. The grace period is longer than a drop has ever taken
+     (qa:settle measures the pile at 0.00 px/s about six seconds in), so
+     the normal path is still "the pile stopped moving"; this only decides
+     it when something has gone wrong, and a mark that animates into a
+     still-moving pile is a far smaller fault than one that never animates
+     at all. */
+  const restedRef = useRef<Set<number>>(new Set());
+  const graceRef = useRef(0);
   const onRest = useCallback(
     (i: number) => {
-      if (i === heroIndex) setLanded(true);
+      restedRef.current.add(i);
+      if (restedRef.current.size >= liveSpecs.length) {
+        window.clearTimeout(graceRef.current);
+        setLanded(true);
+        return;
+      }
+      if (!graceRef.current)
+        graceRef.current = window.setTimeout(() => setLanded(true), SETTLE_GRACE_MS);
     },
-    [heroIndex]
+    [liveSpecs.length]
   );
+  useEffect(() => () => window.clearTimeout(graceRef.current), []);
   const onHoldChange = useCallback(
     (i: number, held: boolean) => {
       if (i === heroIndex) setHeldByReader(held);
@@ -410,7 +527,7 @@ export default function ProjectHeader({
     [heroIndex]
   );
 
-  const { register } = useDropField({
+  const { register, setShape } = useDropField({
     arenaRef,
     specs: liveSpecs,
     onRest,
@@ -436,6 +553,17 @@ export default function ProjectHeader({
     draggable: true,
   });
 
+  /* THE OUTLINE FOLLOWS THE PICTURE, loop after loop. See `setShape` in
+     lib/useDropField for why a mark growing in a parked pile never shoves
+     its neighbours aside. */
+  const onHeroFrame = useCallback(
+    (i: number) => {
+      if (!object || heroIndex < 0) return;
+      setShape(heroIndex, object.frames[i], seatFraction(object, i));
+    },
+    [object, heroIndex, setShape]
+  );
+
   return (
     <section
       className="relative w-full overflow-hidden"
@@ -457,6 +585,10 @@ export default function ProjectHeader({
             style={{
               width: `${spec.width * 100}%`,
               aspectRatio: `${spec.aspect ?? 1}`,
+              /* Paint order, from the spec rather than from `heroIndex`, so
+                 it cannot drift out of step with the hit testing the hook
+                 does off the same flag. See `behind` in buildSpecs. */
+              zIndex: spec.behind ? 0 : 1,
               // Nothing is visible until the physics has placed it; without
               // this every object paints for one frame at the arena's
               // top-left corner before the first step runs.
@@ -475,6 +607,7 @@ export default function ProjectHeader({
                 object={object}
                 playing={landed}
                 paused={heldByReader}
+                onFrame={onHeroFrame}
                 className={`w-full h-full${spec.invertOnDark ? " invert-on-dark" : ""}`}
               />
             ) : (

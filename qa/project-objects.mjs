@@ -41,6 +41,11 @@
  *             growing disc, not cut between stages, every earlier stroke
  *             stays on screen, and its frames are NOT re-seated — they stack,
  *             so their registration is the drawing
+ *   PLACED    the mark comes to rest ON THE RULE at its opening frame
+ *             rather than perched on a neighbour, and its FINISHED frame
+ *             stays inside the header rather than hanging over the edge.
+ *             Both are about where the element ended up, which SEATED —
+ *             measured in the element's own coordinates — cannot see
  *   BAR       the little symbol in the sticky bar plays when the bar
  *             arrives, and keeps the size it had as a still (no reflow of
  *             the strip it sits in)
@@ -286,6 +291,110 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTip
       );
   }
 
+  /* ON THE RULE, AND INSIDE THE HEADER (2026-11-28).
+     Noah: "There is still empty floating space around icons like the soCal
+     Earth sun when it's at it's smallest."
+
+     SEATED above is measured in the element's own coordinates, so it can
+     only tell you the frames agree with each other — it is blind to where
+     the element as a whole ended up. These two are about that, and both
+     are failure modes the fix for that report actually arrived with before
+     being corrected:
+
+       ON THE RULE. The mark's collision outline now follows the frame it
+       is painting, so the pile packs around a growing mark instead of
+       around a hole the size of its finished self. A small outline does
+       not bridge a gap the way a big one does, and with the mark still
+       released LAST — onto a pile that had already settled — the sun came
+       to rest on top of the flower, 90px clear of the rule. It is released
+       FIRST now, onto an empty floor.
+
+       INSIDE THE HEADER. The sides of the arena have to measure what the
+       mark will GROW INTO, not the frame of the moment, or the mark rolls
+       on until its opening frame meets the edge and its finished self hangs
+       over the side. Measured before that was fixed: 108px of the sun off
+       the right of the header.
+
+     Both read the decoded alpha through the element's own transform, so a
+     tilted body is measured where its ink actually lands rather than by its
+     axis-aligned box. */
+  const placed = await page.evaluate(async () => {
+    const bar = document.querySelector(".proj-bar-symbol");
+    const imgs = [...document.querySelectorAll('img[src*="project-animations"]')].filter(
+      (i) => !bar || !bar.contains(i)
+    );
+    const arenaEl = document.querySelector("section > div.absolute.inset-x-0.top-0");
+    if (!imgs.length || !arenaEl) return { error: "no mark, or no arena" };
+    const arena = arenaEl.getBoundingClientRect();
+
+    /** The painted ink of one frame, in viewport px, through its transform. */
+    const inkOf = (im) => {
+      const b = im.getBoundingClientRect();
+      if (!im.naturalWidth || b.width < 2) return null;
+      const sc = Math.min(1, 300 / Math.max(b.width, b.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(b.width * sc));
+      c.height = Math.max(1, Math.round(b.height * sc));
+      const g = c.getContext("2d", { willReadFrequently: true });
+      const m = new DOMMatrix(getComputedStyle(im).transform);
+      const ow = im.offsetWidth, oh = im.offsetHeight;
+      g.translate(c.width / 2, c.height / 2);
+      g.scale(sc, sc);
+      g.transform(m.a, m.b, m.c, m.d, 0, 0);
+      g.drawImage(im, -ow / 2, -oh / 2, ow, oh);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let lo = Infinity, hi = -Infinity, bottom = -1;
+      for (let y = c.height - 1; y >= 0; y--)
+        for (let x = 0; x < c.width; x++)
+          if (d[(y * c.width + x) * 4 + 3] > 24) {
+            if (bottom < 0) bottom = y;
+            if (x < lo) lo = x;
+            if (x > hi) hi = x;
+          }
+      if (bottom < 0) return null;
+      return {
+        bottom: b.top + bottom / sc,
+        left: b.left + lo / sc,
+        right: b.left + hi / sc,
+      };
+    };
+
+    const shown = imgs.find((i) => getComputedStyle(i).opacity === "1") || imgs[0];
+    const openInk = inkOf(shown);
+    const grownInk = inkOf(imgs[imgs.length - 1]);
+    if (!openInk || !grownInk) return { error: "a frame had not decoded" };
+    return {
+      arenaW: arena.width,
+      arenaH: arena.height,
+      aboveRule: arena.bottom - openInk.bottom,
+      overLeft: Math.max(0, arena.left - grownInk.left),
+      overRight: Math.max(0, grownInk.right - arena.right),
+    };
+  });
+
+  if (!placed || placed.error) {
+    fail(slug, `could not measure where the mark came to rest${placed?.error ? `: ${placed.error}` : ""}`);
+  } else {
+    /* The pile rests within a dozen px of the rule as a matter of course —
+       see "Why the icons can rest on air" in CLAUDE.md. This is looking for
+       a mark perched on a NEIGHBOUR, which is an order of magnitude more. */
+    const floatTol = Math.max(24, placed.arenaH * 0.05);
+    if (placed.aboveRule > floatTol)
+      fail(
+        slug,
+        `the mark is resting ${placed.aboveRule.toFixed(0)}px clear of the rule at its opening ` +
+          `frame (tolerance ${floatTol.toFixed(0)}px) — it landed on something instead of the floor`
+      );
+    const edgeTol = Math.max(4, placed.arenaW * 0.01);
+    if (placed.overLeft > edgeTol || placed.overRight > edgeTol)
+      fail(
+        slug,
+        `the finished mark hangs over the edge of the header by ` +
+          `${Math.max(placed.overLeft, placed.overRight).toFixed(0)}px ` +
+          `(tolerance ${edgeTol.toFixed(0)}px)`
+      );
+  }
+
   /* GROUNDED WHEN TIPPED OVER. Seating above is measured in the element's
      own coordinates, so it can only see the registration — it is blind to
      the case this guards, which is the body coming to rest on a part of
@@ -300,7 +409,7 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTip
      decides to paint, not where the pixels land, which is the half a
      browser can answer. */
   if (holdsBackWhenTipped) {
-    const tipped = await page.evaluate(async (ms) => {
+    const tipped = await page.evaluate(async ({ ms, HOLD }) => {
       const bar = document.querySelector(".proj-bar-symbol");
       const imgs = [...document.querySelectorAll('img[src*="project-animations"]')].filter(
         (i) => !bar || !bar.contains(i)
@@ -310,38 +419,53 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTip
          `closest` would stop there and the override would never reach the
          wrapper that reads it. Finding nothing is a finding — it means
          useDropField has stopped publishing the pose. */
+      /* THE WIRING FIRST: some ancestor must actually be publishing the
+         pose, or this check is testing nothing. Finding none is a finding. */
       let body = imgs[0];
       while (body && !body.style?.getPropertyValue("--nc-body-rot")) body = body.parentElement;
       if (!body) return { error: "the mark's body publishes no --nc-body-rot" };
-      const was = body.style.getPropertyValue("--nc-body-rot");
+      /* THE OVERRIDE GOES WHERE THE MARK READS IT, which is the wrapper the
+         frames sit in — `rockRef` in ObjectFrames, and the <img>'s own
+         parent here. Setting it on the body instead meant fighting the
+         physics for the property: it rewrites it whenever the rounded angle
+         changes, and `register` clears what it last published on every
+         re-render, so the real angle came back between polls and the mark
+         stepped under it. Measured: this check failed about one run in
+         three that way, with the whole cycle painting while "tipped over".
+         Set one level down and nothing else writes there, so the pose the
+         mark reads is the pose this asked for, every frame. */
+      const rock = imgs[0].parentElement;
+      const was = rock.style.getPropertyValue("--nc-body-rot");
       const shown = () => {
         const on = imgs.map((i) => getComputedStyle(i).opacity === "1");
         return on.lastIndexOf(true);
       };
-      body.style.setProperty("--nc-body-rot", "180");
-      /* Two things to get out of the way before counting. The frame already
-         on screen was chosen under the old pose and stays until the cycle
-         next steps — up to the opening hold — so it says nothing about the
-         new one; and the physics rewrites this property whenever the
-         rounded angle changes, so a body still creeping would wipe the
-         override. Hence: re-assert every poll, and start the tally at the
-         first frame CHANGE after the override. */
+      rock.style.setProperty("--nc-body-rot", "180");
       const before = shown();
       const seen = new Set();
-      let counting = false;
+      let settled = 0;
       const until = performance.now() + ms;
+      const started = performance.now();
       while (performance.now() < until) {
-        body.style.setProperty("--nc-body-rot", "180");
+        rock.style.setProperty("--nc-body-rot", "180");
         const top = shown();
-        if (!counting && top >= 0 && top !== before) counting = true;
-        if (counting && top >= 0) seen.add(top);
+        /* Count once the frame that was already on screen can no longer be
+           the one being looked at: either the cycle has stepped, or the
+           longest hold has gone by with it standing still, which is itself
+           the answer — a mark pinned to a frame it CAN rest on is the rule
+           working, not the loop being dead. Waiting for a CHANGE was tried
+           and flakes: at 180 degrees a mark whose early frames are all off
+           the ground correctly paints one frame and never moves. */
+        if (top >= 0 && (top !== before || performance.now() - started > HOLD))
+          settled++;
+        if (settled) seen.add(top);
         await new Promise((r) => setTimeout(r, 60));
       }
-      if (was) body.style.setProperty("--nc-body-rot", was);
-      else body.style.removeProperty("--nc-body-rot");
-      if (!seen.size) return { error: "the mark never changed frame while tipped over" };
+      if (was) rock.style.setProperty("--nc-body-rot", was);
+      else rock.style.removeProperty("--nc-body-rot");
+      if (!seen.size) return { error: "the mark painted nothing while tipped over" };
       return { lowest: Math.min(...seen), frames: [...seen].sort((x, y) => x - y) };
-    }, Math.min(cycleMs * 1.4 + 2000, 20000));
+    }, { ms: Math.min(cycleMs * 1.4 + 4000, 26000), HOLD: LAST_HOLD_MS + 1200 });
 
     if (tipped.error) fail(slug, tipped.error);
     else if (tipped.lowest === 0)
@@ -367,20 +491,163 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTip
     if (multi) fail(slug, `${multi} samples had more than one frame visible — frames must CUT`);
   }
 
-  /* HOLDS — grab it and it should stop dead on the frame it is showing. */
+  /* HOLDS — grab it and it should stop dead on the frame it is showing.
+     PRESS WHERE THE MARK IS ACTUALLY VISIBLE. This used to press the centre
+     of the mark's element BOX, which was reliable only because the mark
+     painted over everything. It does not any more (2026-11-28: packed
+     against its opening frame, a grown mark covers what it packed against,
+     so it is painted underneath), and the pile now hands a press to the
+     frontmost object whose OUTLINE contains it — what you can see. Pressing
+     a box centre a neighbour happens to be standing on therefore grabs the
+     neighbour, which is right, and the Corita heart went on playing.
+
+     So: find a point where the mark's own ink is painted and no other
+     object's ink is painted over it. Computed from the DECODED ALPHA of
+     everything in the arena, drawn through each element's own transform —
+     deliberately not from the outlines the page itself collides with, so
+     this is an independent account of what the reader can see. */
+  /* Ask while the mark is SITTING on a frame, not mid-sweep. more-work's
+     seven frames go by at 56ms, and a point worked out on one of those is
+     bare canvas by the time the press lands. */
+  await page
+    .waitForFunction(
+      () => {
+        const bar = document.querySelector(".proj-bar-symbol");
+        const imgs = [...document.querySelectorAll('img[src*="project-animations"]')].filter(
+          (x) => !bar || !bar.contains(x)
+        );
+        const on = imgs.map((i) => getComputedStyle(i).opacity === "1").lastIndexOf(true);
+        const prev = window.__steady;
+        window.__steady = { frame: on, since: prev && prev.frame === on ? prev.since : Date.now() };
+        return Date.now() - window.__steady.since > 700;
+      },
+      null,
+      { timeout: 20000, polling: 100 }
+    )
+    .catch(() => {});
+
   const box = await page.evaluate(() => {
     const bar = document.querySelector(".proj-bar-symbol");
-    const img = [...document.querySelectorAll('img[src*="project-animations"]')].find(
+    const marks = [...document.querySelectorAll('img[src*="project-animations"]')].filter(
       (x) => !bar || !bar.contains(x)
     );
-    const r = img.parentElement.parentElement.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const shownImg = marks.find((i) => getComputedStyle(i).opacity === "1") || marks[0];
+    const host = shownImg.parentElement.parentElement;
+    const arenaEl = document.querySelector("section > div.absolute.inset-x-0.top-0");
+    const arena = arenaEl.getBoundingClientRect();
+    const S = 0.25; // a quarter scale is plenty to find a clear patch
+    const W = Math.max(1, Math.round(arena.width * S));
+    const H = Math.max(1, Math.round(arena.height * S));
+
+    /* THE WHOLE CHAIN, not the element's own transform.
+       `getComputedStyle(img).transform` is only the <img>'s own — `seat()`'s
+       translateY — while the physics writes its translate and rotate to an
+       ancestor and the nudge writes another to the wrapper between them.
+       Reading the img alone paints a tilted mark upright, and a grab point
+       chosen off that lands on bare canvas, which is exactly how this check
+       came to report a mark "still playing" while held.
+
+       getBoxQuads would answer this directly and is not in this Chrome, so
+       the map is measured instead: three zero-size probes at known points
+       inside the picture's own container give the accumulated affine
+       exactly, whatever the chain above them is doing. */
+    const mapOf = (el) => {
+      const host = el.parentElement;
+      const ow = el.offsetWidth, oh = el.offsetHeight;
+      if (!ow || !oh) return null;
+      const probe = (x, y) => {
+        const d = document.createElement("div");
+        d.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0;`;
+        host.appendChild(d);
+        const r = d.getBoundingClientRect();
+        host.removeChild(d);
+        return { x: r.left - arena.left, y: r.top - arena.top };
+      };
+      const o = probe(el.offsetLeft, el.offsetTop);
+      const ux = probe(el.offsetLeft + ow, el.offsetTop);
+      const uy = probe(el.offsetLeft, el.offsetTop + oh);
+      let M = new DOMMatrix([
+        (ux.x - o.x) / ow, (ux.y - o.y) / ow,
+        (uy.x - o.x) / oh, (uy.y - o.y) / oh,
+        o.x, o.y,
+      ]);
+      /* The probes are siblings, so they do not carry the picture's OWN
+         transform. Compose it, about its own origin. */
+      const cs = getComputedStyle(el);
+      if (cs.transform && cs.transform !== "none") {
+        const g = cs.transformOrigin.split(" ").map(parseFloat);
+        M = M.translate(g[0] || 0, g[1] || 0)
+          .multiply(new DOMMatrix(cs.transform))
+          .translate(-(g[0] || 0), -(g[1] || 0));
+      }
+      return { M, ow, oh };
+    };
+
+    const paint = (imgs, anyOpacity = false) => {
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      for (const im of imgs) {
+        if (!im.naturalWidth) continue;
+        if (!anyOpacity && getComputedStyle(im).opacity !== "1") continue;
+        const map = mapOf(im);
+        if (!map) continue;
+        g.save();
+        g.scale(S, S);
+        g.transform(map.M.a, map.M.b, map.M.c, map.M.d, map.M.e, map.M.f);
+        g.drawImage(im, 0, 0, map.ow, map.oh);
+        g.restore();
+      }
+      return g.getImageData(0, 0, W, H).data;
+    };
+
+    const all = [...arenaEl.querySelectorAll("img")];
+    /* The frame ON SHOW. Asking for a point that is ink in EVERY frame was
+       tried and is too strict: the ampersand's opening frame is a blob in
+       one corner, and underneath the shapes there is routinely no part of
+       it left uncovered, so there was no point to press at all. The press
+       follows within a few tens of ms, and the caller waits for a long
+       hold before asking, so the frame on show is the frame pressed. */
+    const mine = paint([shownImg], true);
+    const theirs = paint(all.filter((i) => !host.contains(i)));
+
+    /* The clear patch farthest from any covered pixel, so the press lands
+       well inside it rather than on an edge the sampling could misplace. */
+    let best = null, bestD = -1;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const i = (y * W + x) * 4 + 3;
+        if (mine[i] <= 24 || theirs[i] > 24) continue;
+        let d = 0;
+        while (d < 12) {
+          const r = d + 1;
+          let hit = false;
+          for (let dy = -r; dy <= r && !hit; dy++)
+            for (let dx = -r; dx <= r && !hit; dx++) {
+              const nx = x + dx, ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= W || ny >= H) { hit = true; break; }
+              const j = (ny * W + nx) * 4 + 3;
+              if (mine[j] <= 24 || theirs[j] > 24) hit = true;
+            }
+          if (hit) break;
+          d = r;
+        }
+        if (d > bestD) { bestD = d; best = { x, y }; }
+      }
+    }
+    if (!best) return { error: "no part of the mark is visible — it is covered by the shapes" };
+    return { x: arena.left + best.x / S, y: arena.top + best.y / S, clearance: bestD / S };
   });
+  if (box.error) {
+    fail(slug, box.error);
+  } else {
   await page.mouse.move(box.x, box.y);
   await page.mouse.down();
   await page.waitForTimeout(400);
   const atGrab = await page.evaluate(() => window.__frames.hero.length);
-  await page.waitForTimeout(Math.max(4000, frameMs * 4));
+  /* Long enough that an UNHELD mark is certain to have moved on: the
+     longest a cycle ever sits still is the last frame's hold. */
+  await page.waitForTimeout(Math.max(4000, frameMs * 4, LAST_HOLD_MS + 1200));
   const whileHeld = await page.evaluate(() => window.__frames.hero.length);
   if (whileHeld !== atGrab)
     fail(slug, `it kept playing while held (${whileHeld - atGrab} frame changes)`);
@@ -388,6 +655,7 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTip
   await page.waitForTimeout(Math.max(4000, frameMs * 4) + FIRST_HOLD_MS);
   const afterRelease = await page.evaluate(() => window.__frames.hero.length);
   if (afterRelease <= whileHeld) fail(slug, "it did not start again when released");
+  }
 
   /* BAR — plays when the strip arrives, and does not change size doing it. */
   const barBox = await page.evaluate(() => {
@@ -413,7 +681,7 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTip
   }
 
   if (failures === before) {
-    console.log(`  ${slug.padEnd(27)} loops (${runs} cycles), ${nudges ? "nudges, " : ""}${drawn ? "stacks" : "seated"}, holds when grabbed, bar animates`);
+    console.log(`  ${slug.padEnd(27)} loops (${runs} cycles), ${nudges ? "nudges, " : ""}${drawn ? "stacks" : "seated"}, on the rule, holds when grabbed, bar animates`);
   } else {
     console.log(`  ${slug.padEnd(27)} checked`);
   }

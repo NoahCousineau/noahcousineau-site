@@ -199,6 +199,18 @@ export type FrameAnimation = {
  * So the header plays every frame from frame 1 again. `barFrame` stays:
  * that is the 33px mark in the top-left, where a frame at a sixth of the
  * finished size really is a speck, and it has not been complained about.
+ *
+ * AND THE SPACE AROUND IT IS THE PILE'S JOB, NOT THE FRAME'S (2026-11-28).
+ * Noah, a third time: "There is still empty floating space around icons
+ * like the soCal Earth sun when it's at it's smallest." `inkBottom` had
+ * only ever answered the vertical half. What was left was that the mark
+ * collided as its FINISHED frame while painting its opening one, so it
+ * reserved a sun-sized hole and then drew a dot in the middle of it. The
+ * outline follows the picture now, and the mark is released first so the
+ * pile packs around whatever size it is showing — see `setShape` and
+ * `grownSrc` in lib/useDropField, and "The pile packs around the mark it
+ * can see" in CLAUDE.md. Nothing here changes: every frame still plays,
+ * however small.
  */
 
 export type ProjectObject = FrameAnimation & {
@@ -358,3 +370,24 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     frameMs: 56,
   },
 };
+
+/**
+ * How far frame `i`'s picture is slid DOWN its own box so that its ink ends
+ * on the same line as the finished frame's, as a fraction of the box height.
+ *
+ * One definition, two readers. ObjectFrames turns it into the `translateY`
+ * that seats the picture; ProjectHeader adds it to the pivot of the
+ * silhouette the physics collides with, so the outline sits where the
+ * picture is rather than where the raw artwork is. They were the same
+ * arithmetic written twice, and the second copy is exactly the kind that
+ * goes stale.
+ *
+ * Zero for a DRAWN object and for anything with no `inkBottom`: their
+ * frames are not re-seated, so there is nothing to correct for.
+ */
+export function seatFraction(object: ProjectObject, i: number): number {
+  if (object.strokes || !object.inkBottom) return 0;
+  const dy =
+    (object.inkBottom[object.heroFrame - 1] ?? 0) - (object.inkBottom[i] ?? 0);
+  return dy / object.height;
+}

@@ -462,16 +462,46 @@ export type DropSpec = {
   delay: number;
   /** Artwork whose alpha channel is the collision outline. Omit for a disc. */
   src?: string;
+  /**
+   * Slide the measured outline DOWN its own box by this fraction of the box
+   * height, to match a picture that is itself drawn lower than the raw
+   * artwork — see `seatFraction` in lib/projectObjects. Without it the
+   * outline of a growing mark's opening frame sits a third of a canvas
+   * above the dot you can actually see, and the mark rests on nothing.
+   */
+  pivotDy?: number;
+  /**
+   * The artwork this body will GROW INTO, when `src` is only the frame it
+   * happens to start on. The walls and the mass are taken from this rather
+   * than from the frame of the moment: a mark that is momentarily drawn
+   * small must not be punted across the arena by something landing on it,
+   * and must not come to rest somewhere its finished self would be cut off
+   * by the edge of the header. What it is STANDING on is still the frame
+   * you can see — that is the whole point of the outline following the
+   * picture.
+   */
+  grownSrc?: string;
   /** Aspect (w/h) of the rendered box. Discs are square. */
   aspect?: number;
   /** May it tumble as it falls? Off for the hero icon, which reads as the
    *  project's mark and has to stay the right way up. */
   spin?: boolean;
+  /**
+   * Paint this body BEHIND the others. Used for the project's own mark,
+   * which grows over whatever it packed against — see the note on the
+   * mark's z-index in ProjectHeader. Not cosmetic to this hook: hit
+   * testing has to agree with paint order, or the reader grabs the thing
+   * in front when they meant the thing they can see.
+   */
+  behind?: boolean;
   /** Flip pure-black artwork to white in dark mode — see .invert-on-dark
    *  in globals.css. For the header's pencil-drawing icons. Physics-neutral:
    *  read only by the caller's own rendering, not by this hook. */
   invertOnDark?: boolean;
 };
+
+/** A coarse alpha bitmap of one piece of artwork. See `buildMask`. */
+type InkMask = { w: number; h: number; bits: Uint8Array };
 
 type Body = {
   spec: DropSpec;
@@ -523,6 +553,12 @@ type Body = {
      speed, a tilting phone. Ordinary contact does not, and did not before —
      see the static-sleeper note in the pair pass. */
   parked: boolean;
+  /** Outline of `spec.grownSrc`, once measured. See that field. */
+  grown?: Silhouette;
+  /** Where this body's ink actually is — see `buildMask`. */
+  mask?: InkMask;
+  /** The seating baked into `shape.pivot`, which `mask` does NOT carry. */
+  maskDy?: number;
   /** Last rotation written to the element as `--nc-body-rot`, in whole
    *  degrees, so the property is only touched when it actually changes. */
   publishedRot?: number;
@@ -615,6 +651,53 @@ export function useDropField({
   const bodies = useRef<Body[]>([]);
   const arena = useRef({ w: 0, h: 0 });
 
+  /** Outlines already measured, by artwork URL. A growing mark asks for a
+   *  different frame's outline several times a loop, for ever. */
+  const shapeCache = useRef(new Map<string, Silhouette>());
+  /** Ink masks, by artwork URL. See `buildMask`. */
+  const maskCache = useRef(new Map<string, InkMask>());
+
+  /**
+   * WHERE THE INK ACTUALLY IS, as a coarse bitmap of the artwork's alpha.
+   *
+   * Only used to decide what the reader is pointing at. The outline in
+   * `Silhouette.radius` is the distance to the edge per bearing, which is a
+   * star-shaped approximation and so cannot have a hole in it: a ray cast
+   * through the middle of a pencil-drawn laptop leaves by the far edge, so
+   * every point inside the drawing reads as solid. That is tolerable for
+   * collisions (see "Why the icons can rest on air" in CLAUDE.md) and not
+   * tolerable for a pointer, which is asking a question the reader answers
+   * with their eyes: the laptop is a line drawing you can see straight
+   * through, and it was stealing presses meant for the mark behind it.
+   *
+   * 96 cells across is about 4px per cell at the sizes these render at —
+   * finer than a pointer is accurate anyway, and the lookup allows a cell
+   * either way so a press on a thin pencil line still lands.
+   */
+  const buildMask = (img: HTMLImageElement, src: string): InkMask | undefined => {
+    const had = maskCache.current.get(src);
+    if (had) return had;
+    const W = 96;
+    const H = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * W));
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(img, 0, 0, W, H);
+    let data: Uint8ClampedArray;
+    try {
+      data = ctx.getImageData(0, 0, W, H).data;
+    } catch {
+      return undefined; // tainted canvas — picking falls back to the outline
+    }
+    const bits = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) bits[i] = data[i * 4 + 3] > 40 ? 1 : 0;
+    const m = { w: W, h: H, bits };
+    maskCache.current.set(src, m);
+    return m;
+  };
+
   const register = useCallback((i: number, el: HTMLElement | null) => {
     els.current[i] = el;
     /* A body's state survives a re-render that hands it a NEW element (see
@@ -624,6 +707,85 @@ export function useDropField({
        the fresh one without a pose until the body happens to turn. */
     const b = bodies.current[i];
     if (b) b.publishedRot = undefined;
+  }, []);
+
+  /** The measured outline, slid down the box to where the picture is. */
+  const seated = (sil: Silhouette, pivotDy: number): Silhouette =>
+    pivotDy
+      ? { ...sil, pivot: { x: sil.pivot.x, y: sil.pivot.y + pivotDy } }
+      : sil;
+
+  /**
+   * SWAP A BODY'S OUTLINE FOR THE ONE IT IS ACTUALLY SHOWING.
+   *
+   * 2026-11-28, Noah: "There is still empty floating space around icons like
+   * the soCal Earth sun when it's at it's smallest."
+   *
+   * A growing mark is ONE element whose picture changes. Its outline was
+   * measured once, from the finished frame, so while the mark painted a
+   * 78px dot it collided as a 331px sun. The mark is also the last body
+   * released, arriving on a pile that has already settled, so that outline
+   * did not merely sit unused — it wedged a sun-sized hole into the pile
+   * and then the dot was painted in the middle of it. Measured across five
+   * loads of /socal-earth: every other pair of objects along the rule
+   * overlapped by a median of 10px, while the mark stood a median of 43px
+   * clear of its neighbours and as much as 208px.
+   *
+   * So the outline follows the picture. The mark arrives as a dot, the pile
+   * closes around the dot, and the mark then grows over its neighbours the
+   * way everything else in this collage already overlaps.
+   *
+   * IT DOES NOT SHOVE ANYTHING. Growing would otherwise push the pile apart
+   * again, one object at a time, and the hole would be back within a cycle.
+   * Nothing here wakes a body, and the contact pass already skips a pair
+   * that is asleep on both sides (see the note above RESTING_OVERLAP), so a
+   * mark growing in a parked pile is simply drawn over it. A drag or a
+   * throw wakes the pile and the overlap resolves normally, which is the
+   * behaviour that pass was written for.
+   *
+   * `pivotDy` is the same seating the picture gets (see `seatFraction`),
+   * and the body is moved by the pivot's own shift so the PICTURE does not
+   * jump when the outline under it changes. The shift is rotated because
+   * the pivot is also the point the element turns about.
+   */
+  const setShape = useCallback((i: number, src: string, pivotDy = 0) => {
+    const apply = (sil: Silhouette) => {
+      const b = bodies.current[i];
+      if (!b) return;
+      const next = seated(sil, pivotDy);
+      const prev = b.shape;
+      if (prev === next) return;
+      const rad = (b.rot * Math.PI) / 180;
+      const dx = (next.pivot.x - prev.pivot.x) * b.w;
+      const dy = (next.pivot.y - prev.pivot.y) * b.h;
+      b.x += dx * Math.cos(rad) - dy * Math.sin(rad);
+      b.y += dx * Math.sin(rad) + dy * Math.cos(rad);
+      b.shape = next;
+    };
+    const cached = shapeCache.current.get(src);
+    if (cached) {
+      apply(cached);
+      const b = bodies.current[i];
+      if (b) {
+        b.mask = maskCache.current.get(src);
+        b.maskDy = pivotDy;
+      }
+      return;
+    }
+    const img = new window.Image();
+    img.src = src;
+    img.onload = () => {
+      const sil = measureSilhouette(img);
+      if (!sil) return;
+      shapeCache.current.set(src, sil);
+      const m = buildMask(img, src);
+      apply(sil);
+      const b = bodies.current[i];
+      if (b) {
+        b.mask = m;
+        b.maskDy = pivotDy;
+      }
+    };
   }, []);
 
   /* Outlines are measured off the decoded artwork, exactly as the grid
@@ -710,13 +872,26 @@ export function useDropField({
       };
     });
     specs.forEach((spec, i) => {
+      if (spec.grownSrc) {
+        const g = new window.Image();
+        g.src = spec.grownSrc;
+        g.onload = () => {
+          if (cancelled) return;
+          const sil = measureSilhouette(g);
+          if (sil && bodies.current[i]) bodies.current[i].grown = sil;
+        };
+      }
       if (!spec.src) return;
       const img = new window.Image();
       img.src = spec.src;
       img.onload = () => {
         if (cancelled) return;
         const s = measureSilhouette(img);
-        if (s && bodies.current[i]) bodies.current[i].shape = s;
+        if (!s || !bodies.current[i]) return;
+        shapeCache.current.set(spec.src!, s);
+        bodies.current[i].shape = seated(s, spec.pivotDy ?? 0);
+        bodies.current[i].mask = buildMask(img, spec.src!);
+        bodies.current[i].maskDy = spec.pivotDy ?? 0;
       };
     });
     return () => {
@@ -744,13 +919,31 @@ export function useDropField({
     /* Screen-space extents from the pivot, in the silhouette's own frame.
      * There is no `up`: the arena has no ceiling, because an object still
      * falling in is legitimately above it. */
-    const extents = (b: Body) => ({
-      right: supportAt(b.shape.support, 0 - b.rot) * b.w,
-      down: supportAt(b.shape.support, 90 - b.rot) * b.w,
-      left: supportAt(b.shape.support, 180 - b.rot) * b.w,
-      // Only the ceiling asks for this — see the note there.
-      up: supportAt(b.shape.support, 270 - b.rot) * b.w,
-    });
+    const extents = (b: Body) => {
+      /* THE SIDES HOLD IT BY THE SIZE IT WILL GROW TO, the floor by the
+         size it is. A mark whose outline follows its picture (see
+         `setShape`) spends the drop as its opening frame, and with the
+         walls measuring that frame the sun rolled on until its 78px dot
+         met the edge — leaving its finished self, four times as wide, 108px
+         over the side of the header. What it is RESTING on has to stay the
+         frame you can actually see, or it would hang above the rule by the
+         difference. */
+      const g = b.grown ?? b.shape;
+      /* The grown outline is measured about its own pivot, which is not
+         where this body is being held. Carry the offset across, turned into
+         screen space with the body. */
+      const rad = (b.rot * Math.PI) / 180;
+      const ox = (g.pivot.x - b.shape.pivot.x) * b.w;
+      const oy = (g.pivot.y - b.shape.pivot.y) * b.h;
+      const sx = ox * Math.cos(rad) - oy * Math.sin(rad);
+      return {
+        right: supportAt(g.support, 0 - b.rot) * b.w + sx,
+        down: supportAt(b.shape.support, 90 - b.rot) * b.w,
+        left: supportAt(g.support, 180 - b.rot) * b.w - sx,
+        // Only the ceiling asks for this — see the note there.
+        up: supportAt(b.shape.support, 270 - b.rot) * b.w,
+      };
+    };
 
     /* How far the body reaches toward ANOTHER BODY in a screen-space
      * direction, in px. This is the OUTLINE distance (radius), not the
@@ -768,9 +961,15 @@ export function useDropField({
      *  another, where all that matters is that a big thing outranks a small
      *  one — not for deciding whether they are touching. */
     const bound = (b: Body) => {
+      /* OF THE GROWN OUTLINE. A mark being drawn is one object throughout;
+         it does not get lighter because less of it has been drawn yet. Mass
+         here is area, so without this the sun weighed a twentieth of itself
+         while it was a dot and the first clay shape to land near it shoved
+         it across the header. */
+      const sup = (b.grown ?? b.shape).support;
       let m = 0;
-      for (let i = 0; i < b.shape.support.length; i++) {
-        if (b.shape.support[i] > m) m = b.shape.support[i];
+      for (let i = 0; i < sup.length; i++) {
+        if (sup[i] > m) m = sup[i];
       }
       return m * b.w;
     };
@@ -1589,12 +1788,88 @@ export function useDropField({
       { body: Body; ox: number; oy: number; moved: boolean; samples: { x: number; y: number; t: number }[] }
     >();
 
+    /**
+     * GRAB WHAT YOU ARE POINTING AT, not whichever box the browser happened
+     * to deliver the event to.
+     *
+     * Every object is an <img> in a rectangle, and most of that rectangle is
+     * transparent — a pencil-drawn tree fills perhaps a third of its box.
+     * The listener is per element, so the browser hands the event to the
+     * topmost BOX under the pointer, which is routinely an object the
+     * reader can see straight through.
+     *
+     * It became load-bearing when the mark moved behind the shapes
+     * (2026-11-28): the mark is the one object a reader is most likely to
+     * reach for, and anything overlapping it stole the grab — caught by
+     * qa:objects, which found the Corita heart still playing while it was
+     * supposedly being held.
+     *
+     * So: of the bodies whose OUTLINE actually contains the point, take the
+     * frontmost, in the same order they are painted. `radius` is the
+     * distance to the outline per bearing, which is the containment test
+     * the silhouette already carries. If the point is inside nobody — the
+     * reader clicked empty space inside some box — fall back to the element
+     * that was clicked, which is the old behaviour.
+     */
+    const containsPoint = (b: Body, i: number, px: number, py: number) => {
+      const el = els.current[i];
+      if (!el || !b.released || b.w <= 0 || b.h <= 0) return false;
+      const dx = px - b.x;
+      const dy = py - b.y;
+      const m = b.mask;
+      if (m) {
+        /* Into the artwork's own coordinates: undo the rotation the element
+           carries about its pivot, then express the offset as a fraction of
+           the box. The mask is of the RAW artwork while `shape.pivot` has
+           the seating baked in (see `seated`), so that shift comes back off
+           here — otherwise a seated frame is read a third of a canvas away
+           from where it is painted. */
+        const th = (b.rot * Math.PI) / 180;
+        const cos = Math.cos(th);
+        const sin = Math.sin(th);
+        const lx = dx * cos + dy * sin;
+        const ly = -dx * sin + dy * cos;
+        const fx = b.shape.pivot.x + lx / b.w;
+        const fy = b.shape.pivot.y - (b.maskDy ?? 0) + ly / b.h;
+        if (fx < 0 || fy < 0 || fx >= 1 || fy >= 1) return false;
+        const mx = Math.min(m.w - 1, Math.floor(fx * m.w));
+        const my = Math.min(m.h - 1, Math.floor(fy * m.h));
+        /* A pointer is not a pixel. One cell either way is about 4px at the
+           sizes these render at, which is what makes a thin pencil line
+           grabbable at all. */
+        for (let yy = my - 1; yy <= my + 1; yy++)
+          for (let xx = mx - 1; xx <= mx + 1; xx++)
+            if (xx >= 0 && yy >= 0 && xx < m.w && yy < m.h && m.bits[yy * m.w + xx])
+              return true;
+        return false;
+      }
+      /* No mask (the artwork has not decoded, or a tainted canvas): the
+         outline is all there is. It over-claims a concave shape's empty
+         middle, which is what the mask exists to fix. */
+      const d = Math.hypot(dx, dy);
+      if (d < 1e-3) return true;
+      const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      return d <= radiusAt(b.shape.radius, deg - b.rot) * b.w;
+    };
+
+    /** Body indices from frontmost to backmost, matching how they paint. */
+    const frontToBack = () => {
+      const all = bodies.current.map((_, i) => i);
+      const front = all.filter((i) => !bodies.current[i].spec.behind).reverse();
+      const back = all.filter((i) => bodies.current[i].spec.behind).reverse();
+      return [...front, ...back];
+    };
+
     const onDown = (e: PointerEvent) => {
       // On a phone the tilt IS the interaction — "Instead of being able to
       // click and drag the icons, the mobile version will have them react to
       // the orientation of the phone."
       if (!draggable) return;
-      const idx = els.current.findIndex((el) => el === e.currentTarget);
+      const hit = pointerPos(e);
+      let idx = frontToBack().find((i) =>
+        containsPoint(bodies.current[i], i, hit.x, hit.y)
+      );
+      if (idx === undefined) idx = els.current.findIndex((el) => el === e.currentTarget);
       const b = bodies.current[idx];
       if (!b || !b.released) return;
       const p = pointerPos(e);
@@ -1746,5 +2021,5 @@ export function useDropField({
     });
   }, [tilt]);
 
-  return { register };
+  return { register, setShape };
 }
