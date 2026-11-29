@@ -20,6 +20,7 @@
     "qa:motion": "node qa/motion.mjs && node qa/tilt-permission.mjs",
     "qa:theme": "node qa/head-theme.mjs",
     "qa:404": "node qa/not-found.mjs",
+    "newsletter": "node tools/newsletter-demo.mjs",
     "qa:objects": "node qa/project-objects.mjs"
   },
   "dependencies": {

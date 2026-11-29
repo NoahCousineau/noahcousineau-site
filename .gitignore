@@ -62,3 +62,6 @@ qa/.scratch/
 # Both left on disk untouched; they are just not part of the repo.
 /public/assets/corita-art-center/Corita Kent Evergreen Gif.gif
 /public/images/rotating-head/sprite-sheet-light-smoothed.png
+
+# The newsletter demo's own build directory — see tools/newsletter-demo.mjs.
+.next-newsletter
