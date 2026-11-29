@@ -10,7 +10,18 @@ const SIZES = { mobile: [390, 844], tablet: [834, 1112], desktop: [1512, 900] };
 /* Real slugs only — the preflight below now enforces that. This list carried
    "/nobody-cares" long after that project was removed, so a fifth of
    every run was measuring the 404 page and reporting it clean. */
-const ROUTES = ["/", "/about", "/work", "/socal-earth", "/more-work"];
+const ROUTES = [
+  "/",
+  "/about",
+  "/work",
+  "/socal-earth",
+  "/more-work",
+  /* Not in the nav yet — see the metadata on the page — but a page that
+     nothing links to is exactly the one that quietly stops fitting on a
+     phone. */
+  "/newsletter",
+  "/newsletter/welcome-to-the-irregular",
+];
 
 await assertServesSite(ROUTES);
 

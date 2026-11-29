@@ -109,6 +109,12 @@ const nextConfig: NextConfig = {
        only the ones someone remembered to convert. Browsers that cannot
        read it still get WebP. */
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 2560, 3840],
+    /* THE NEWSLETTER'S ARTWORK, FOR NOW (2026-11-29). The issue pages under
+       /newsletter are built from what beehiiv holds, and its pictures are on
+       its own CDN. One host, https only, and it earns its place only until
+       the sync script copies those files into public/ — at which point this
+       comes out again. Nothing else on the site loads a remote image. */
+    remotePatterns: [{ protocol: "https", hostname: "media.beehiiv.com" }],
     formats: ["image/avif", "image/webp"],
     ...(reviewBuild ? { unoptimized: true } : {}),
   },
