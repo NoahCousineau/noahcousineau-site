@@ -481,6 +481,38 @@ export type DropSpec = {
    * picture.
    */
   grownSrc?: string;
+  /**
+   * ONCE THE PILE HAS STOPPED, SLIDE THIS BODY UNTIL IT TOUCHES ONE.
+   *
+   * 2026-11-29, Noah: "there's still strange floating ... I just want each
+   * frame to have essentially its own bounding box and act like its own
+   * shape. Hopefully this will cause the floating to go away when the shape
+   * is small."
+   *
+   * Each frame already IS its own shape — the outline, the floor and the
+   * pointer mask have followed the painted frame since `setShape`, and a
+   * photograph of the sun at its smallest shows it packed against the
+   * mountain with nothing reserved around it. What was left is not the
+   * mark's shape at all: it is that nothing in a pile standing on a flat
+   * floor ever moves sideways once it has landed. Every object comes down
+   * on the x it was dealt, so whether one of them finishes up against a
+   * mark the size of a thumbnail is luck. Six loads of
+   * /cultural-olympiad-poster, each photographed on the opening frame: two
+   * tucked in, four with daylight on at least one side, one with the flame
+   * alone in the middle of 300px of white. The median said 56px and the
+   * median was never what Noah was looking at.
+   *
+   * Aiming the DROP was tried first and does not work — eight more shapes
+   * fall afterwards and rearrange whatever was aimed (measured: it made the
+   * flame's left gap worse, 56px to 168px). The arrangement is only
+   * knowable once it has stopped. So this waits until it has, then closes
+   * the daylight with at most two moves: the mark slides to the nearer
+   * neighbour, and the neighbour on its far side follows it in. Both are
+   * measured slides that stop at contact, not impulses, so nothing is
+   * shoved and nothing wakes. See `planTuck` for the distances and the
+   * bounds on them.
+   */
+  tuck?: boolean;
   /** Aspect (w/h) of the rendered box. Discs are square. */
   aspect?: number;
   /** May it tumble as it falls? Off for the hero icon, which reads as the
@@ -522,6 +554,10 @@ type Body = {
   /** Seconds this body has spent continuously under the sleep thresholds.
    *  See REST_TIME. */
   calm: number;
+  /** The last `transform` and `transform-origin` actually written to the
+   *  element, so an unchanged pose costs nothing. See `write`. */
+  wrotePose?: string;
+  wroteOrigin?: string;
   /** Has this body settled once since it was let go? Gates `onRest`, which
    *  fires for a body ARRIVING and not every time it is put down again. */
   rested: boolean;
@@ -907,6 +943,26 @@ export function useDropField({
     const armedAt = performance.now() + armDelay;
     let raf: number | null = null;
     let lastTs: number | null = null;
+    /* See the note in `step`. Seeded synchronously so the first frame has a
+       size to work with however the observer is scheduled. */
+    let pendingRect: { width: number; height: number } | null =
+      box.getBoundingClientRect();
+    let needMeasure = true;
+    const ro = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const bb = e.borderBoxSize?.[0];
+        pendingRect = bb
+          ? { width: bb.inlineSize, height: bb.blockSize }
+          : { width: e.contentRect.width, height: e.contentRect.height };
+      }
+      needMeasure = true;
+    });
+    ro.observe(box);
+    /* See `tuck` in DropSpec. */
+    let tuck:
+      | { moves: { i: number; from: number; to: number }[]; t: number; ms: number }
+      | null = null;
+    let tuckDone = false;
 
     /** Layout-derived size of one body. Transform-independent. */
     const measure = (b: Body, i: number) => {
@@ -956,6 +1012,146 @@ export function useDropField({
      * there, the extreme point is the whole question, and erring short would
      * drop an object through the rule. */
     const reach = (b: Body, deg: number) => radiusAt(b.shape.radius, deg - b.rot) * b.w;
+
+    /** How long the tuck takes PER PIXEL of the longest move in it, and the
+     *  floor and ceiling on that. A fixed duration made a long slide streak
+     *  and a short one twitch; holding the SPEED roughly constant makes both
+     *  read as the same gesture. And how far the tuck may ever move a body,
+     *  as a fraction of the arena's width. A mark with nothing within a seventh
+     *  of the header of it is not beside a pile at all, and walking it
+     *  across open floor to find company would be a bigger lie than the
+     *  gap. See `tuck` in DropSpec. */
+    const TUCK_MS_PER_PX = 2.4;
+    const TUCK_MS_MIN = 220;
+    const TUCK_MS_MAX = 700;
+    const TUCK_MAX_FRACTION = 0.14;
+    /** How far a body may be pushed into the one behind it to close the gap
+     *  in front of it, as a fraction of its own width. The shapes in this
+     *  pile already overlap each other by a median of 16 to 24px, so a
+     *  little more reads as the same pile — but without a ceiling the hole
+     *  would just move one place along the row. */
+    const TUCK_OVERLAP_LICENCE = 0.22;
+
+    /** Everything let go, and everything asleep. */
+    const everyBodyParked = () => {
+      const list = bodies.current;
+      if (!list.length) return false;
+      for (const b of list) if (!b.released || b.held || !b.asleep) return false;
+      return true;
+    };
+
+    /**
+     * The moves that close the daylight around the tucking body, or null if
+     * there is none to close.
+     *
+     * Two moves at most, and in this order: the mark slides until it touches
+     * whichever neighbour is nearer, and then the neighbour on its FAR side
+     * slides up to meet it. The second move is what the first round of this
+     * was missing — tucking the mark alone buys contact on one side and
+     * widens the other by the same distance, which is still a mark with a
+     * hole beside it. Measured over five loads each, mark tucked and nothing
+     * else moved: the sun had 114px of open floor on its far side, the heart
+     * 89 and 191.
+     *
+     * DISTANCE HERE IS THE DISTANCE THE PHYSICS USES — outline to outline
+     * along the line between the two bodies, the same quantity the contact
+     * pass resolves — and not the gap between their ink COLUMNS. The column
+     * measure is what the QA scripts print and it lies about exactly the
+     * case being complained about: a tree whose canopy overhangs the sun
+     * shares columns with it while leaving plain white at the sun's own
+     * level, and the first version of this read that as "touching" and left
+     * it alone. There is no closed form for how far to slide, because reach
+     * changes with the angle as the body moves, so each move is found by
+     * bisection on the real clearance.
+     */
+    const planTuck = () => {
+      const list = bodies.current;
+      const me = list.findIndex((b) => b.spec.tuck);
+      if (me < 0 || arena.current.w <= 0) return null;
+      const mark = list[me];
+      if (mark.w <= 0) return null;
+      const others = list.filter((c, i) => i !== me && c.released && c.w > 0);
+      if (!others.length) return null;
+
+      /** Outline-to-outline clearance between a body placed at (x,y) and c. */
+      const clear = (b: Body, x: number, y: number, c: Body, cx: number) => {
+        const dx = cx - x;
+        const dy = c.y - y;
+        const d = Math.hypot(dx, dy);
+        if (d < 1e-3) return -Infinity;
+        const towards = (Math.atan2(dy, dx) * 180) / Math.PI;
+        return d - reach(b, towards) - reach(c, towards + 180);
+      };
+      /** ...against everything, or against everything but one. */
+      const nearest = (b: Body, x: number, y: number, skip?: Body) => {
+        let m = Infinity;
+        for (const c of others) {
+          if (c === skip || c === b) continue;
+          const g = clear(b, x, y, c, c.x);
+          if (g < m) m = g;
+        }
+        return m;
+      };
+      /** The largest step in `dir` that keeps `f` at or above `floor`. */
+      const travel = (f: (t: number) => number, cap: number, floor: number) => {
+        if (f(0) <= floor) return 0;
+        if (f(cap) > floor) return cap;
+        let lo = 0;
+        let hi = cap;
+        for (let k = 0; k < 24; k++) {
+          const mid = (lo + hi) / 2;
+          if (f(mid) > floor) lo = mid;
+          else hi = mid;
+        }
+        return lo;
+      };
+
+      const cap = TUCK_MAX_FRACTION * arena.current.w;
+      const stepFor = (dir: -1 | 1) =>
+        travel((t) => nearest(mark, mark.x + dir * t, mark.y), cap, 0);
+      const stepL = stepFor(-1);
+      const stepR = stepFor(1);
+      /* Nothing within reach on either side: it is standing on its own in
+         the open and dragging it across the floor to find company would be a
+         bigger lie than the gap. */
+      if (stepL >= cap && stepR >= cap) return null;
+
+      const moves: { i: number; from: number; to: number }[] = [];
+      const dir: -1 | 1 = stepL <= stepR ? -1 : 1;
+      const step = dir < 0 ? stepL : stepR;
+      const markX = mark.x + dir * step;
+      if (step >= 2) moves.push({ i: me, from: mark.x, to: markX });
+
+      /* THE FAR SIDE CLOSES UP BEHIND IT. The nearest body the other way,
+         brought in until it touches the mark where it now stands. It is
+         allowed to end up deeper into whatever is behind IT — the shapes in
+         this pile already overlap each other — but only so far, or the hole
+         would simply move one place along the row. */
+      let far: Body | null = null;
+      let farGap = Infinity;
+      for (const c of others) {
+        if ((c.x - mark.x) * dir >= 0) continue; // on the side we came from
+        const g = clear(mark, markX, mark.y, c, c.x);
+        if (g < farGap) {
+          farGap = g;
+          far = c;
+        }
+      }
+      if (far && farGap > 2) {
+        const back: -1 | 1 = dir < 0 ? 1 : -1; // toward the mark
+        const f = far;
+        const toMark = travel(
+          (t) => clear(f, f.x + back * t, f.y, mark, markX),
+          cap,
+          0
+        );
+        const licence = f.w * TUCK_OVERLAP_LICENCE;
+        const toRest = travel((t) => nearest(f, f.x + back * t, f.y, mark), cap, -licence);
+        const u = Math.min(toMark, toRest);
+        if (u >= 2) moves.push({ i: list.indexOf(f), from: f.x, to: f.x + back * u });
+      }
+      return moves.length ? moves : null;
+    };
 
     /** The circle that encloses the body. Used only to weigh one body against
      *  another, where all that matters is that a big thing outranks a small
@@ -1141,12 +1337,24 @@ export function useDropField({
       // the corner unreachable rather than merely unvisited.
       if (!b.released) return;
       if (el.style.visibility !== "visible") el.style.visibility = "visible";
-      el.style.transformOrigin = `${(b.shape.pivot.x * 100).toFixed(2)}% ${(
+      /* A SLEEPING BODY WRITES NOTHING. Assigning the same string to
+         `style.transform` still invalidates the element, and most of the
+         life of this page is ten bodies asleep in a row. See the note on
+         the observer in `step`. */
+      const origin = `${(b.shape.pivot.x * 100).toFixed(2)}% ${(
         b.shape.pivot.y * 100
       ).toFixed(2)}%`;
-      el.style.transform = `translate(${b.x - b.shape.pivot.x * b.w}px, ${
+      const pose = `translate(${b.x - b.shape.pivot.x * b.w}px, ${
         b.y - b.shape.pivot.y * b.h
       }px) rotate(${b.rot}deg)`;
+      if (origin !== b.wroteOrigin) {
+        b.wroteOrigin = origin;
+        el.style.transformOrigin = origin;
+      }
+      if (pose !== b.wrotePose) {
+        b.wrotePose = pose;
+        el.style.transform = pose;
+      }
       /* The pose, for the picture inside to read. A custom property because
          it INHERITS: whatever is rendered in this body sees it without
          having to walk up the DOM looking for the element the physics owns.
@@ -1698,7 +1906,19 @@ export function useDropField({
       const dt = Math.min((ts - lastTs) / 1000, 1 / 30);
       lastTs = ts;
 
-      const r = box.getBoundingClientRect();
+      /* THE ARENA'S SIZE IS OBSERVED, NOT READ EVERY FRAME (2026-11-29).
+         2026-11-29, Noah: "on some of these, the page scroll is choppier."
+         This used to be `box.getBoundingClientRect()` here, with
+         `bodies.forEach(measure)` reading ten `offsetWidth`s right after —
+         eleven forced layouts per frame, for the whole life of the page,
+         long after the pile has gone to sleep. Interleaved with the
+         transform writes below, and with a smooth-scroll library moving the
+         page on the same frames, that is the textbook layout-thrash shape.
+         A ResizeObserver answers the same question for nothing, and the
+         sizes only ever change when the arena does: the bodies are sized in
+         `--u`, off the arena's own width. */
+      const r = pendingRect ?? { width: arena.current.w, height: arena.current.h };
+      pendingRect = null;
       if (r.width > 0 && r.height > 0) {
         // RESIZE_EPS: getBoundingClientRect can report a fractional-px
         // difference between two consecutive frames with nothing on the
@@ -1729,7 +1949,13 @@ export function useDropField({
         arena.current = { w: r.width, h: r.height };
       }
 
-      bodies.current.forEach(measure);
+      /* Sized off the arena, so they only change when it does — plus a
+         sweep for anything that mounted since (its element is new, so its
+         width is still zero). See the note on the observer above. */
+      if (needMeasure || bodies.current.some((b) => b.w <= 0)) {
+        bodies.current.forEach(measure);
+        needMeasure = false;
+      }
 
       const now = performance.now();
       for (const b of bodies.current) {
@@ -1774,6 +2000,40 @@ export function useDropField({
 
       const h = dt / SUBSTEPS;
       for (let s = 0; s < SUBSTEPS; s++) substep(h);
+
+      /* THE TUCK — see `tuck` in DropSpec. At most once, after every body
+         has been let go and every one of them is asleep. */
+      if (!tuckDone && !tuck && everyBodyParked()) {
+        const moves = planTuck();
+        if (moves) {
+          const far = Math.max(...moves.map((m) => Math.abs(m.to - m.from)));
+          tuck = {
+            moves,
+            t: 0,
+            ms: Math.min(TUCK_MS_MAX, Math.max(TUCK_MS_MIN, far * TUCK_MS_PER_PX)),
+          };
+        }
+        tuckDone = true;
+      }
+      if (tuck) {
+        if (tuck.moves.some((m) => bodies.current[m.i]?.held)) {
+          tuck = null;
+        } else {
+          tuck.t = Math.min(1, tuck.t + (dt * 1000) / tuck.ms);
+          /* Eased, over about the length of a settle. A jump would read as a
+             glitch; a slide at the moment everything else stops reads as the
+             last thing coming to rest. */
+          const e = 1 - (1 - tuck.t) ** 3;
+          for (const m of tuck.moves) {
+            const b = bodies.current[m.i];
+            if (!b) continue;
+            b.x = m.from + (m.to - m.from) * e;
+            // Asleep, and must not look to the watchdog like it strayed.
+            b.anchorX = b.x;
+          }
+          if (tuck.t >= 1) tuck = null;
+        }
+      }
 
       bodies.current.forEach(write);
     };
@@ -1998,6 +2258,7 @@ export function useDropField({
         el.removeEventListener("pointerup", onUp);
         el.removeEventListener("pointercancel", onUp);
       });
+      ro.disconnect();
       if (raf != null) cancelAnimationFrame(raf);
     };
   }, [arenaRef, enabled, armDelay, dropFrom, specKey, draggable]);

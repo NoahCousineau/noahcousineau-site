@@ -97,6 +97,20 @@ npm run qa:objects       # each project page's mark loops, nudges, holds when gr
 # box — the first version of .pocket.mjs did the latter and reported a
 # seated sun as floating 257px. qa/.phoneshot.mjs shoots the header at a
 # phone width and in dark mode.
+# qa/.sheet.mjs is the one to reach for FIRST when the complaint is about
+# how something looks: the same page N times, each shot the moment the mark
+# is on its opening frame and everything has stopped, stacked into one
+# column. The spread load-to-load is the whole story and a median hides it.
+# qa/.watch.mjs follows one mark through a whole loop instead, logging
+# where its ink is on every frame and how far every other body moved while
+# it grew — that is how "nothing shoves the pile" and "the mark rests
+# tilted 23 degrees" were established. Both take SLUG and DIR, which are
+# NOT the same string: the flame is /cultural-olympiad-poster, DIR=olympics.
+# qa/.scrollperf.mjs answers "is the scroll choppy?" — it scrolls a page in
+# wheel steps and prints the gap between animation frames, the count over
+# 20ms and 33ms, and any long task. VW/VH/DPR/DELTA/GAP/SETTLE set the
+# viewport, the pixel ratio, the wheel step and whether it waits for the
+# pile to settle first.
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and
@@ -550,6 +564,128 @@ third option is a pile that moves as the mark grows, which was rejected: a
 mark growing against parked bodies either shoves them permanently (the hole
 returns within one cycle) or needs a restoring force the floor does not
 have.
+
+## The mark tucks up to the pile once the pile has stopped
+
+Everything above fixed the mark's own shape. It did not fix where the mark
+ENDS UP, and that is the half Noah kept seeing: *"There is still empty
+floating space around icons"*, three times, and then *"I just want each frame
+to have essentially its own bounding box and act like its own shape"* — which
+it already did.
+
+**Nothing in this field ever moves sideways once it has landed.** Every body
+comes down on the x it was dealt, the floor is flat, and a resting contact has
+no sideways component (see RESTING_PUSH). So whether one of the nine shapes
+finishes up against a mark the size of a thumbnail is luck, and the spread is
+enormous: measured over six loads of `/cultural-olympiad-poster`, the gap
+beside the flame ran from a 74px overlap to 75px of white; on `/socal-earth`
+it reached 157px.
+
+**Medians were hiding this.** `qa/.gaps.mjs` reported a median of 56px for the
+flame and 0px for the sun, and both numbers were true and both were useless:
+Noah was looking at single loads, and single loads are the tails. `qa/.sheet.mjs`
+is the instrument that actually answers the question — the same page N times,
+each photographed the moment the mark is on its opening frame and everything
+has stopped, stacked into one column. Six rows of pictures settled in seconds
+what a fortnight of medians had argued about. **Reach for the contact sheet
+before the statistic whenever the complaint is about how something looks.**
+
+**Aiming the drop does not work, and was measured not working.** The first fix
+dropped the shape nearest the mark at touching distance from it. Eight more
+shapes fall afterwards and rearrange whatever was aimed, so the flame's left
+gap went from 56px to 168px. Worse, the slot a body was dealt is often already
+CLOSER than touching distance — it lands over the mark and the contact pass
+pushes it out into exact contact, which is the tightest finish available —
+so aiming it "correctly" moved it away. The arrangement is only knowable once
+it has stopped.
+
+So `tuck` (lib/useDropField) waits until every body has been released and
+every one of them is asleep, measures the distance from the mark's outline to
+the nearest outline on each side, and slides the MARK — not the pile — into
+contact, eased over 420ms. Bounds that keep it honest:
+
+- **Two moves, never more.** The mark slides to the nearer neighbour, then
+  the neighbour on its far side follows it in. Tucking the mark alone was the
+  first version and it is not enough: it buys contact on one side and widens
+  the other by the same distance, which is still a mark with a hole beside
+  it. Measured over five loads each with only the mark moving, the sun had
+  114px of open floor on its far side and the heart 89 and 191. The far body
+  may end up deeper into whatever is behind IT — these shapes overlap each
+  other by a median of 16 to 24px anyway — but only by 22% of its own width,
+  or the hole would just move one place along the row.
+- **Kinematic slides, not impulses**, each stopping at contact, so nothing is
+  shoved and nothing wakes.
+- **At most 14% of the arena's width.** A mark with nothing within a seventh
+  of the header of it is not beside a pile at all, and walking it across open
+  floor to find company would be a bigger lie than the gap.
+- **Not at all if it is already overlapping something** along the rule. It is
+  in the pile; leave it where it landed.
+- **Once.** Not re-run on resize or after the reader throws something.
+
+**Measure the clearance the physics measures, not the gap between ink
+columns.** The first version compared columns — where each body's ink starts
+and ends along the rule — and it was wrong about exactly the case being
+complained about. A tree whose canopy overhangs the sun shares columns with
+it while leaving plain white at the sun's own level, so the column measure
+read "touching" and the tuck left it alone; Noah, looking at the picture,
+read "floating", and he was right. `planTuck` now uses outline-to-outline
+distance along the line between the two bodies — the same quantity the
+contact pass resolves. There is no closed form for how far to slide, because
+each body's reach changes with the angle as it moves, so each move is found
+by bisection on the real clearance. **`qa/.sheet.mjs` still prints the column
+gap**, which is why its numbers can say -3 for a mark that plainly has air
+around it: read the picture, and treat the number as a sanity check on the
+picture rather than the other way round.
+
+**The tuck is the last act of settling, and two suites had to be told so.**
+It fires when the slowest body parks — 6 to 8 seconds in — so a deliberate
+slide landed inside the window both suites call quiet. `qa:settle` now
+watches 18 seconds and averages the last 6 rather than watching 12 and
+averaging the last 6; `qa:jitter` waits out the tuck's longest possible
+slide before opening its quiet window. Neither is a threshold being loosened:
+both still demand the same stillness, just after the settling has actually
+finished.
+
+**`qa:jitter` was also counting the mark's own animation as restlessness, and
+had been for some time.** Its "restless" measure is total PATH LENGTH over
+four seconds, and the mark grows through its frames and nudges on the spot
+for all four of them — tens to hundreds of pixels of path with the body
+itself motionless. Measured on the previous commit, with none of today's work
+in it: 16 findings, every single one the mark. It now skips any body holding
+more than one picture, since that is the only kind that can animate. **If you
+change this suite, re-run it against the previous commit before believing
+what it says about your change** — a worktree build is awkward (Turbopack
+rejects a symlinked `node_modules`), so stash, build, run, pop.
+
+## The header physics must not force layout on every frame
+
+2026-11-29, Noah: *"on some of these, the page scroll is choppier."*
+
+Not reproduced in measurement — `qa/.scrollperf.mjs` scrolls a page in wheel
+steps and records the gap between animation frames, and every page came back
+at a p50 and p95 of 17ms with one or two dropped frames in two hundred, on
+the production build and the dev server, at 1x and at 2x device pixel ratio.
+Whatever Noah is seeing, this machine does not show it.
+
+But the loop was doing something that deserves to be choppy, and is a
+textbook cause of it, so it is gone either way:
+
+- `box.getBoundingClientRect()` at the top of every frame, only ever to ask
+  whether the arena had resized. Now a `ResizeObserver` answers that for
+  nothing.
+- `bodies.forEach(measure)` right after, reading ten `offsetWidth`s. The
+  bodies are sized in `--u`, off the arena's own width, so their sizes only
+  change when the arena's does: now measured when the observer fires, plus a
+  sweep for anything whose element is new and still zero-width.
+- `style.transform` and `style.transformOrigin` written for every body on
+  every frame. Assigning the same string still invalidates the element, and
+  most of the life of a project page is ten bodies asleep in a row. Both are
+  cached on the body and skipped when unchanged.
+
+That is eleven forced layouts and twenty style writes per frame, for the life
+of the page, interleaved with a smooth-scroll library moving the document on
+the same frames. **Never read layout inside this rAF.** If something new
+needs a measurement, observe it.
 
 ## A drawn mark is drawn, not dissolved
 

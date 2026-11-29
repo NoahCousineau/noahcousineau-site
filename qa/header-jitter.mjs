@@ -55,6 +55,9 @@ const TILT = process.env.QA_TILT === "0" ? false : (process.env.QA_TILT || "held
 const SETTLE_LIMIT_MS = 12000;
 /** How long we then watch it for. */
 const QUIET_WATCH_MS = 4000;
+/** The longest the tuck can take — keep in step with TUCK_MS_MAX in
+ *  lib/useDropField. */
+const TUCK_MS_MAX = 700;
 
 /* Thresholds. A body that drifts a pixel over four seconds is settling; one
  * that covers thirty is not. Vibration is judged on reversals PER PIXEL: real
@@ -206,7 +209,16 @@ const WATCH = (ms) => INK + `new Promise((res) => {
           if (sr && lr && sr !== lr) rock++;
           if (sr) lr = sr;
         }
-        return { i, moved: +moved.toFixed(2), reversals: revX + revY,
+        /* THE MARK IS SUPPOSED TO MOVE. It is the one body on the page
+           carrying a frame sequence — it grows through its frames and
+           nudges on the spot — and "moved" is total path length, so four
+           seconds of that scores tens or hundreds of pixels with the body
+           itself perfectly still. Measured on the previous commit, before
+           any of today's work: 16 findings, every one of them this body.
+           A body with one picture in it cannot animate; one with several
+           is the mark. */
+        const anim = kids[i].querySelectorAll("img").length > 1;
+        return { i, anim, moved: +moved.toFixed(2), reversals: revX + revY,
                  rock, rotSpan: rotMax - rotMin, frames: v.length };
       });
       // Interpenetration, measured on the last frame.
@@ -242,7 +254,8 @@ function summarise(watch, label, failures, page) {
     failures.push(`${page}: ${watch.err}`);
     return null;
   }
-  const restless = watch.bodies.filter((b) => b.moved > RESTLESS_PX);
+  // ...but not the mark, which travels by design — see `anim` in WATCH.
+  const restless = watch.bodies.filter((b) => !b.anim && b.moved > RESTLESS_PX);
   const vibrating = watch.bodies.filter(
     (b) =>
       b.reversals > VIBRATION_REVERSALS &&
@@ -512,6 +525,12 @@ async function runPage(browser, path, seed) {
         }s`
       );
     }
+    /* The tuck is the last act of settling — the mark sliding up to the pile
+       once every body is asleep (see `tuck` in lib/useDropField), at most
+       700ms of it. It fires at about the moment the detector above calls the
+       pile settled, so without this wait the quiet window opens on top of a
+       deliberate slide and reports it as restlessness. */
+    await page.waitForTimeout(TUCK_MS_MAX + 500);
     const w = await page.evaluate(WATCH(QUIET_WATCH_MS));
     const m = summarise(w, label, failures, path);
     if (m) m.settleMs = st.settleMs;

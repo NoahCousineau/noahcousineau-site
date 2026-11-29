@@ -68,7 +68,15 @@ for (const path of PAGES) {
     await new Promise((r) => setTimeout(r, 3000));
 
     const buckets = [];
-    for (let sec = 0; sec < 12; sec++) {
+    /* EIGHTEEN, NOT TWELVE (2026-11-29). The last act of settling is now the
+       tuck — the mark sliding up to the pile once every body is asleep, see
+       `tuck` in lib/useDropField — and it fires when the slowest body parks,
+       which the runs above put at 6 to 8 seconds. At twelve buckets that
+       slide landed inside the window this test calls quiet and read as a
+       pile that never stopped (socal-earth: 92.74 px/s against a baseline of
+       0.00). The question being asked is "does it end up still", so the
+       window has to start after the settling has actually finished. */
+    for (let sec = 0; sec < 18; sec++) {
       let moved = 0;
       let prev = posOf();
       const t0 = performance.now();
@@ -108,7 +116,7 @@ for (const path of PAGES) {
   if (result.none) {
     console.log(`${path}: no arena`);
   } else {
-    const late = result.buckets.slice(6).reduce((s, v) => s + v, 0) / 6;
+    const late = result.buckets.slice(-6).reduce((s, v) => s + v, 0) / 6;
     console.log(
       `${path.padEnd(34)} bodies=${result.count} stackedPairs=${result.stacked}\n` +
       `    px moved per second: [${result.buckets.join(", ")}]\n` +

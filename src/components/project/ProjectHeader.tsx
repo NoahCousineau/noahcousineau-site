@@ -285,6 +285,13 @@ function buildSpecs(
       src: iconSrc,
       pivotDy: iconPivotDy,
       grownSrc: iconGrownSrc,
+      /* IT SHUFFLES UP TO THE PILE once everything has stopped. The mark is
+         dropped on a fixed x while the shapes are spread at random, so how
+         much daylight it ends up with either side is luck — and the unlucky
+         loads are the ones Noah keeps being shown. See `tuck` in
+         lib/useDropField for why this waits for the pile to settle rather
+         than aiming the drop, and for how far it is allowed to move. */
+      tuck: true,
       /* THE MARK IS BEHIND THE SHAPES (2026-11-28). It was the last element
          in the list, so it painted over everything, and once the pile was
          allowed to pack against the mark's opening frame instead of its
