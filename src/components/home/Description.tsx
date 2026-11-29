@@ -45,7 +45,8 @@ const PHONE_PARA1_BOTTOM_UNITS = LINE_TOP + 4 * LINE_PITCH + RULE_OFFSET + 6;
  * of the page" — the pin used to start at `top top`, which parks the STAGE's
  * top edge at the viewport's top and leaves the type wherever that happens to
  * put it. Starting the pin a measured distance earlier or later instead lands
- * this point on the viewport's middle at every window size. */
+ * this point at LINES_TARGET_CENTRE of the viewport at every window size —
+ * the middle until 2026-11-29, higher up it since. */
 const LINES_CENTER_UNITS = (381 + 882) / 2;
 /** The same midpoint for the phone's five lines: first line's top to the last
  *  line's rule. Kept beside the desktop one so the pair stay comparable. */
@@ -179,7 +180,27 @@ const phoneStageHeightUnits = (handCentreY: number) =>
  *  top. Noah: "stop scroll about 3/4 up the page" — three quarters of the way
  *  UP is a quarter of the way DOWN — then, once he saw it: "let's shift the
  *  'his work can be seen below' and the hand up slightly more." 0.25 -> 0.17. */
-const LINE4_TARGET_TOP = 0.17;
+const LINE4_TARGET_TOP = 0.12;
+
+/** Where the first paragraph's midpoint comes to rest, as a fraction of the
+ *  viewport's height from the top.
+ *
+ *  2026-11-29, Noah: "when we scroll down on the home page, the descriptive
+ *  text stays still halfway in the viewport. Move this up more so the
+ *  descriptive text is closer to the top of the browser ... The goal here is
+ *  to keep the feeling the same as the original layout, but allow the user to
+ *  get to the work grid faster."
+ *
+ *  It was a literal half — `window.innerHeight / 2` written out in both the
+ *  pin's start and its end. Naming it moves both together, which matters:
+ *  the end is measured FROM the centre, so a half left in one place and a
+ *  fraction in the other would slide the closer by the difference.
+ *
+ *  This also shortens the pin. The scroll it takes to run is
+ *  innerHeight * (this - LINE4_TARGET_TOP) plus the artboard gap between the
+ *  two blocks, so lifting the paragraph lifts the grid toward the reader by
+ *  the same amount — which is the second half of what he asked for. */
+const LINES_TARGET_CENTRE = 0.4;
 
 /* The fingertip, as a percentage of the hand artwork's own box — measured off
  * pointing-hand.png's alpha (topmost opaque pixel, 519/1597 across and
@@ -480,7 +501,8 @@ export default function Description() {
            * neither of which a keyword can express. Re-read on every refresh
            * so a resize re-centres rather than drifting. */
           start: () =>
-            docTop() - (window.innerHeight / 2 - linesCentre * uPx()),
+            docTop() -
+            (window.innerHeight * LINES_TARGET_CENTRE - linesCentre * uPx()),
           /* ON A PHONE THIS IS NOT A SCROLL ANIMATION AT ALL (2026-08-30).
              Noah: "the text appearing from the lines isn't smooth like it is
              on desktop. Rather, it feels almost low-frame like. It's choppy
@@ -585,7 +607,7 @@ export default function Description() {
       tl.to(root.current, {
         y: () =>
           -(
-            window.innerHeight * (0.5 - LINE4_TARGET_TOP) +
+            window.innerHeight * (LINES_TARGET_CENTRE - LINE4_TARGET_TOP) +
             (closerY - linesCentre) * uPx()
           ),
         duration: 1.7,
@@ -673,30 +695,39 @@ export default function Description() {
       {t}
     </span>
   );
-  /* 2026-09-02, Noah: "...humor to create design solutions." replacing
-   * "...humor to solve your visual problems.", with "design solutions."
-   * italic and the desktop breaks he wrote out:
+  /* 2026-11-29, Noah, in his own line breaks:
    *
-   *   Noah Cousineau is a graphic designer
-   *   who uses wit, play, and humor to create
-   *   design solutions.
+   *   I'm a graphic designer
+   *   who designs for businesses
+   *   that want engaging brands
    *
-   * The phone keeps its own five-line break — only the last two lines change,
-   * since the first three say the same thing either way. */
+   * replacing "Noah Cousineau is a graphic designer / who uses wit, play, and
+   * humor to create / design solutions." — third person to first, and the
+   * italics move with it: "graphic designer", "businesses", "engaging
+   * brands". The closer becomes "Check out my work below", italic on "work"
+   * as before.
+   *
+   * NO FULL STOPS, which is a change and not an oversight: the copy he wrote
+   * has none, on either block, where the old copy ended both with one.
+   *
+   * The phone still breaks into five lines and the closer into two — the
+   * layout maths either side of this (PHONE_LINES_CENTER_UNITS, the rules,
+   * the hand's drop) is counted off those line counts, so the breaks move
+   * but the number of them does not. */
   const DESKTOP_LINES = [
-    <>Noah Cousineau is a {em("graphic designer")}</>,
-    <>who uses wit, play, and humor to create</>,
-    <>{em("design solutions")}{em(".")}</>,
+    <>I&rsquo;m a {em("graphic designer")}</>,
+    <>who designs for {em("businesses")}</>,
+    <>that want {em("engaging brands")}</>,
   ];
   const PHONE_LINES = [
-    <>Noah Cousineau is a</>,
-    <>{em("graphic designer")} who</>,
-    <>uses wit, play, and</>,
-    <>humor to create</>,
-    <>{em("design solutions")}{em(".")}</>,
+    <>I&rsquo;m a</>,
+    <>{em("graphic designer")}</>,
+    <>who designs for</>,
+    <>{em("businesses")} that want</>,
+    <>{em("engaging brands")}</>,
   ];
-  const DESKTOP_CLOSER = [<>His {em("work")} can be seen below.</>];
-  const PHONE_CLOSER = [<>His {em("work")} can</>, <>be seen below</>];
+  const DESKTOP_CLOSER = [<>Check out my {em("work")} below</>];
+  const PHONE_CLOSER = [<>Check out my</>, <>{em("work")} below</>];
 
   const lineSet = phone ? PHONE_LINES : DESKTOP_LINES;
   const closerSet = phone ? PHONE_CLOSER : DESKTOP_CLOSER;

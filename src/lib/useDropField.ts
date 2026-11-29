@@ -792,11 +792,53 @@ export function useDropField({
       const prev = b.shape;
       if (prev === next) return;
       const rad = (b.rot * Math.PI) / 180;
+      /* WHERE IS THE BOTTOM OF THE DRAWING? Asked BEFORE the swap, of the
+         shape it is standing on. */
+      const floor = arena.current.h;
+      const bottom = b.released
+        ? b.y + supportAt(prev.support, 90 - b.rot) * b.w
+        : null;
       const dx = (next.pivot.x - prev.pivot.x) * b.w;
       const dy = (next.pivot.y - prev.pivot.y) * b.h;
       b.x += dx * Math.cos(rad) - dy * Math.sin(rad);
       b.y += dx * Math.sin(rad) + dy * Math.cos(rad);
       b.shape = next;
+      /* AND THERE IT STAYS.
+       *
+       * 2026-11-29, Noah: "The heart and other icons are still floating at
+       * times ... make sure icons never appear floating during an animation
+       * sequence."
+       *
+       * The two lines above hold the PICTURE still across a frame change,
+       * which is right, and then nothing puts the new frame back on the
+       * ground. The solver's floor clamp only runs for bodies that are
+       * awake, and a mark that has finished settling is asleep for the whole
+       * rest of the page — so every frame simply inherited the last one's y.
+       *
+       * That is invisible while a mark sits upright, because every frame of
+       * a mark is drawn with its ink on the same row of its canvas, so the
+       * lowest pixel is in the same place in all of them. It stops being
+       * invisible the moment the mark comes to rest at an angle, which they
+       * all do: the lowest point of a shape ROTATED 23 degrees depends on
+       * the whole outline, not on the bottom row, and a frame four times the
+       * size reaches lower by a different amount. Measured across a full
+       * loop at rest, before this: the ampersand up to 66px clear of the
+       * rule depending on the frame, the flame 13, the heart and the sun 11.
+       *
+       * THE BOTTOM EDGE IS PINNED, not snapped to the floor. The first
+       * version of this asked "is it on the rule?" and put it back on the
+       * rule if so, and left the Corita heart floating by 8px because the
+       * heart is not standing on the rule — it is standing on the nun, a
+       * couple of pixels clear, which failed the test. What a reader sees is
+       * the bottom edge of the drawing moving, whatever it happens to be
+       * resting on, so that edge is the thing to hold still. The hull is
+       * convex, so its lowest point IS the lowest painted pixel.
+       *
+       * Clamped at the floor so a frame can never pin itself below the rule. */
+      if (bottom != null) {
+        const target = floor > 0 ? Math.min(bottom, floor) : bottom;
+        b.y = target - supportAt(next.support, 90 - b.rot) * b.w;
+      }
     };
     const cached = shapeCache.current.get(src);
     if (cached) {

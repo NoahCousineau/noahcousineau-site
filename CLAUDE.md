@@ -111,6 +111,10 @@ npm run qa:objects       # each project page's mark loops, nudges, holds when gr
 # 20ms and 33ms, and any long task. VW/VH/DPR/DELTA/GAP/SETTLE set the
 # viewport, the pixel ratio, the wheel step and whether it waits for the
 # pile to settle first.
+# qa/.float.mjs answers "does the mark ever leave the rule?" — it holds
+# each frame of the loop in turn and measures the painted ink's lowest
+# pixel against the rule, after the pile has landed. Run it after anything
+# that touches setShape, seat(), inkBottom, or how a mark comes to rest.
 ```
 
 All QA scripts hit `http://localhost:3000` unless `QA_BASE` says otherwise, and
@@ -656,6 +660,46 @@ more than one picture, since that is the only kind that can animate. **If you
 change this suite, re-run it against the previous commit before believing
 what it says about your change** — a worktree build is awkward (Turbopack
 rejects a symlinked `node_modules`), so stash, build, run, pop.
+
+## A frame change must not move the bottom of the drawing
+
+Three rounds of work went into where a mark sits ALONG the rule. None of it
+touched the thing Noah finally pinned down on 2026-11-29: *"make sure icons
+never appear floating during an animation sequence."* The gap was vertical,
+it only appeared on some frames, and every measurement until then had looked
+at the opening frame alone.
+
+`setShape` holds the PICTURE still across a frame change — it has to, or the
+mark would jump as its centre of mass moves. What nothing did was put the new
+frame back on the ground. The solver's floor clamp runs only for bodies that
+are awake, and a mark that has finished settling is asleep for the rest of
+the page, so each frame inherited the last one's y.
+
+**Why it is invisible until the mark lands crooked.** Every frame of a mark
+is drawn with its ink on the same row of its own canvas, so upright, all the
+frames' lowest pixels coincide. Rotate the body 23 degrees — which is simply
+where these come to rest — and the lowest point of a shape depends on its
+whole outline, so a frame four times the size reaches lower by a different
+amount. Measured over a full loop at rest with `qa/.float.mjs`: the ampersand
+up to **66px** clear of the rule on one frame, the flame 13, the heart and
+the sun 11.
+
+So a shape swap now **pins the bottom edge**: whatever the lowest painted
+pixel was before the swap, that is where the new frame's lowest pixel goes
+(clamped at the floor, so no frame can pin itself under the rule). The hull
+is convex, so its lowest point is the lowest painted pixel, and holding that
+still is exactly what "not floating" means to someone looking at it.
+
+**Not "snap it back to the floor"** — that was the first version and it left
+the Corita heart at 8px, because the heart is not standing on the rule. It is
+standing on the nun, a couple of pixels clear, and a floor test cannot see
+that. What a reader notices is the bottom edge of the drawing moving,
+whatever it happens to be resting on.
+
+`qa/.float.mjs` is the instrument: it holds each frame of the loop in turn
+and measures the painted ink's lowest pixel against the rule, through the
+element's own accumulated transform. Run it after anything that touches
+`setShape`, `seat()`, `inkBottom` or the rotation at rest.
 
 ## The header physics must not force layout on every frame
 

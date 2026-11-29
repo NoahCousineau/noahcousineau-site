@@ -62,10 +62,21 @@ export const FLOURISHES: Record<"rock" | "bite" | "beat" | "burst" | "flicker", 
     poses: [{ r: 3, x: 0.012 }, { r: -2.2, x: -0.009, offset: 0.33 }, { r: 1, x: 0.004, offset: 0.66 }, {}],
   },
 
-  /* The heart. A beat as a small double hop, lub-dub, landing where it was. */
+  /* The heart. A beat as a small double hop, lub-dub, landing where it was.
+     2026-11-29, Noah: "make sure icons never appear floating during an
+     animation sequence." The hop was 0.03 of the object's width, which on
+     the Corita page is 11px of daylight under the heart for half a second
+     out of every frame change — measured with qa/.float.mjs, and the only
+     air left under any mark on the site once the frame-change re-seat
+     landed. A third of that still reads as a beat and does not read as the
+     heart taking off. It cannot become a pulse instead: every move in this
+     file is rigid by Noah's own instruction at the top — "I don't want any
+     shearing or stretching of the items" — so a beat has to be movement,
+     and the only movement that does not leave the ground is a smaller
+     one. */
   beat: {
     ms: 500,
-    poses: [{ y: -0.03 }, { offset: 0.33 }, { y: -0.014, offset: 0.55 }, {}],
+    poses: [{ y: -0.01 }, { offset: 0.33 }, { y: -0.005, offset: 0.55 }, {}],
   },
 
   /* The sun. Turned a little as the rays go on, and back. */
