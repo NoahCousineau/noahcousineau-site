@@ -20,11 +20,25 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, statSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import net from "node:net";
 
 const BRANCH = "newsletter-preview";
-const PORT = Number(process.env.PORT || 3210);
 const DIST = ".next-newsletter";
-const URL = `http://localhost:${PORT}/newsletter`;
+/* A PORT NOBODY ELSE IS ON. The first run of this found 3210 already taken
+   by another project's dev server and died with EADDRINUSE after a
+   minute-and-a-half build, which is the worst possible moment to fail. */
+const freePort = async (from) => {
+  for (let p = from; p < from + 30; p++) {
+    const ok = await new Promise((res) => {
+      const s = net.createServer();
+      s.once("error", () => res(false));
+      s.once("listening", () => s.close(() => res(true)));
+      s.listen(p, "0.0.0.0");
+    });
+    if (ok) return p;
+  }
+  return null;
+};
 
 const say = (s) => console.log(s);
 const git = (...args) =>
@@ -45,7 +59,15 @@ if (!git("rev-parse", "--verify", BRANCH)) {
   say("  to show. Nothing was changed.\n");
   process.exit(1);
 }
-const dirty = spawnSync("git", ["status", "--porcelain"], { encoding: "utf8" }).stdout.trim();
+/* tsconfig.json is excused: `next build` rewrites its `include` to add the
+   build directory's generated types, so building the demo dirties it by
+   itself. Leaving it out of this test stops the demo refusing to run
+   because the last run of the demo touched a file. */
+const dirty = spawnSync("git", ["status", "--porcelain"], { encoding: "utf8" })
+  .stdout.split("\n")
+  .filter((l) => l.trim() && !l.endsWith(" tsconfig.json"))
+  .join("\n")
+  .trim();
 if (dirty) {
   say("\n  You have unsaved changes in the site folder:\n");
   say(dirty.split("\n").slice(0, 10).map((l) => "    " + l).join("\n"));
@@ -54,6 +76,7 @@ if (dirty) {
   process.exit(1);
 }
 
+spawnSync("git", ["checkout", "--quiet", "--", "tsconfig.json"]);
 const wasOn = git("rev-parse", "--abbrev-ref", "HEAD");
 let restored = false;
 const restore = () => {
@@ -104,6 +127,12 @@ if (built > sources) {
   }
 }
 
+const PORT = await freePort(Number(process.env.PORT || 3210));
+if (!PORT) {
+  say("\n  Could not find a free port to serve it on. Nothing is running.\n");
+  process.exit(1);
+}
+const URL = `http://localhost:${PORT}/newsletter`;
 say(`\n  Serving it at  ${URL}`);
 say("  Leave this window open while you are looking at it.");
 say("  Press Control-C here when you are done.\n");
