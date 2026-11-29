@@ -37,7 +37,13 @@ const RULE_OFFSET = 141;
 const lineY = (i: number) => LINE_TOP + i * LINE_PITCH;
 /** The foot of the first paragraph on a phone: the rule under its fifth line,
  *  plus that rule's own 6-unit weight. */
-const PHONE_PARA1_BOTTOM_UNITS = LINE_TOP + 4 * LINE_PITCH + RULE_OFFSET + 6;
+/** How many lines the phone breaks the first paragraph into. Both constants
+ *  below count the GAPS between those lines, so this and PHONE_LINES have to
+ *  move together — it was a literal 4 (five lines) until the copy changed on
+ *  2026-11-29 and needed six. */
+const PHONE_LINE_COUNT = 6;
+const PHONE_PARA1_BOTTOM_UNITS =
+  LINE_TOP + (PHONE_LINE_COUNT - 1) * LINE_PITCH + RULE_OFFSET + 6;
 
 /* Vertical centre of the three-line block, artboard units: the top of line 1
  * (y381) to the rule under line 3 (y882). 2026-08-23, Noah: "let's have the
@@ -50,7 +56,8 @@ const PHONE_PARA1_BOTTOM_UNITS = LINE_TOP + 4 * LINE_PITCH + RULE_OFFSET + 6;
 const LINES_CENTER_UNITS = (381 + 882) / 2;
 /** The same midpoint for the phone's five lines: first line's top to the last
  *  line's rule. Kept beside the desktop one so the pair stay comparable. */
-const PHONE_LINES_CENTER_UNITS = (381 + (381 + 4 * 184 + 141)) / 2;
+const PHONE_LINES_CENTER_UNITS =
+  (LINE_TOP + (LINE_TOP + (PHONE_LINE_COUNT - 1) * LINE_PITCH + RULE_OFFSET)) / 2;
 
 /** Top of "His work can be seen below.", artboard units. */
 /* 1387 -> 1121 (2026-08-30). Noah: "reduce the distance between the first
@@ -695,36 +702,41 @@ export default function Description() {
       {t}
     </span>
   );
-  /* 2026-11-29, Noah, in his own line breaks:
+  /* 2026-11-29, Noah, in his own line breaks — the second revision of the
+   * day, replacing "I'm a graphic designer / who designs for businesses /
+   * that want engaging brands", which had itself replaced the third-person
+   * "Noah Cousineau is a graphic designer / who uses wit, play, and humor to
+   * create / design solutions.":
    *
-   *   I'm a graphic designer
-   *   who designs for businesses
-   *   that want engaging brands
+   *   I'm a freelance graphic designer
+   *   who designs brands and identities
+   *   for innovative and exciting businesses
    *
-   * replacing "Noah Cousineau is a graphic designer / who uses wit, play, and
-   * humor to create / design solutions." — third person to first, and the
-   * italics move with it: "graphic designer", "businesses", "engaging
-   * brands". The closer becomes "Check out my work below", italic on "work"
-   * as before.
+   * Italic on "graphic designer", "brands and identities" and "innovative
+   * and exciting". Note that "businesses" is ROMAN this time, where in the
+   * previous revision it was italic. The closer stays "Check out my work
+   * below", italic on "work".
    *
    * NO FULL STOPS, which is a change and not an oversight: the copy he wrote
-   * has none, on either block, where the old copy ended both with one.
+   * has none, on either block, where the original ended both with one.
    *
-   * The phone still breaks into five lines and the closer into two — the
-   * layout maths either side of this (PHONE_LINES_CENTER_UNITS, the rules,
-   * the hand's drop) is counted off those line counts, so the breaks move
-   * but the number of them does not. */
+   * THE PHONE NEEDS SIX LINES FOR THIS ONE, where five did before — the
+   * sentence is half as long again, and at five the longest line would run
+   * to 36 characters against the 21 the rest sit at. PHONE_LINE_COUNT
+   * carries that: the block's centre and its foot are counted off it, and so
+   * is where the second paragraph and the hand sit below. */
   const DESKTOP_LINES = [
-    <>I&rsquo;m a {em("graphic designer")}</>,
-    <>who designs for {em("businesses")}</>,
-    <>that want {em("engaging brands")}</>,
+    <>I&rsquo;m a freelance {em("graphic designer")}</>,
+    <>who designs {em("brands and identities")}</>,
+    <>for {em("innovative and exciting")} businesses</>,
   ];
   const PHONE_LINES = [
-    <>I&rsquo;m a</>,
+    <>I&rsquo;m a freelance</>,
     <>{em("graphic designer")}</>,
-    <>who designs for</>,
-    <>{em("businesses")} that want</>,
-    <>{em("engaging brands")}</>,
+    <>who designs {em("brands")}</>,
+    <>{em("and identities")} for</>,
+    <>{em("innovative and")}</>,
+    <>{em("exciting")} businesses</>,
   ];
   const DESKTOP_CLOSER = [<>Check out my {em("work")} below</>];
   const PHONE_CLOSER = [<>Check out my</>, <>{em("work")} below</>];

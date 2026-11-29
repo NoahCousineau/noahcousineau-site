@@ -65,6 +65,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  /* A SECOND BUILD DIRECTORY, so the newsletter demo does not clobber the
+     one you just built. `npm run newsletter` sets NEXT_DIST_DIR; nothing
+     else does, and unset it is the ordinary .next. See
+     tools/newsletter-demo.mjs. */
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   /* THE CASE STUDIES MOVED TO THE ROOT (2026-11-10). Noah: "in the url
      names, can we remove /work? Instead of noahcousineau.com/work/
      sprouts-farmers-market it should just be noahcousineau.com/
