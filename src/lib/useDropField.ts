@@ -523,6 +523,9 @@ type Body = {
      speed, a tilting phone. Ordinary contact does not, and did not before —
      see the static-sleeper note in the pair pass. */
   parked: boolean;
+  /** Last rotation written to the element as `--nc-body-rot`, in whole
+   *  degrees, so the property is only touched when it actually changes. */
+  publishedRot?: number;
 };
 
 export function useDropField({
@@ -614,6 +617,13 @@ export function useDropField({
 
   const register = useCallback((i: number, el: HTMLElement | null) => {
     els.current[i] = el;
+    /* A body's state survives a re-render that hands it a NEW element (see
+       the specKey effect), and `--nc-body-rot` lives on the element, not on
+       the body. Forgetting what was published means the next paint writes
+       it to the element that is actually on the page, rather than leaving
+       the fresh one without a pose until the body happens to turn. */
+    const b = bodies.current[i];
+    if (b) b.publishedRot = undefined;
   }, []);
 
   /* Outlines are measured off the decoded artwork, exactly as the grid
@@ -696,6 +706,7 @@ export function useDropField({
         anchorT: 0,
         anchorMax: 0,
         parked: false,
+        publishedRot: undefined,
       };
     });
     specs.forEach((spec, i) => {
@@ -937,6 +948,19 @@ export function useDropField({
       el.style.transform = `translate(${b.x - b.shape.pivot.x * b.w}px, ${
         b.y - b.shape.pivot.y * b.h
       }px) rotate(${b.rot}deg)`;
+      /* The pose, for the picture inside to read. A custom property because
+         it INHERITS: whatever is rendered in this body sees it without
+         having to walk up the DOM looking for the element the physics owns.
+         Only the mark uses it — see firstGroundedFrame in lib/frameGround,
+         which needs the angle to tell whether the frame it is about to paint
+         has anything under it. Rounded to a degree: this runs every step of
+         every body, and the reader of it buckets far more coarsely than
+         that. */
+      const rot = Math.round(b.rot);
+      if (rot !== b.publishedRot) {
+        b.publishedRot = rot;
+        el.style.setProperty("--nc-body-rot", String(rot));
+      }
     };
 
     /* Start ABOVE the arena, high enough that the drop reads as a fall from

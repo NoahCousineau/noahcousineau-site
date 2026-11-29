@@ -14,6 +14,7 @@ import {
   type Move,
 } from "@/components/home/objectFlourishes";
 import type { Ground } from "@/lib/useThrowable";
+import { firstGroundedFrame, hullsFor } from "@/lib/frameGround";
 
 /**
  * A project's own object, playing its frames, on the project's own page.
@@ -87,6 +88,47 @@ const FIRST_HOLD_MS = 2600;
 const LAST_HOLD_MS = 4200;
 /** One step of the rewind. */
 const REWIND_MS = 70;
+
+/**
+ * How far a frame's ink may sit above the body's own lowest point before it
+ * counts as hanging in the air, as a fraction of the element's width.
+ *
+ * SET FROM THE MEASURED CURVE, not by eye. A mark that has just dropped
+ * settles within about 20 degrees of upright — the flame came to rest at
+ * -17.9 and at +1.3 on two loads — and across that range its opening frame
+ * floats at most 10px, which is nothing. Past roughly 30 degrees the float
+ * runs away: 18px at 30, 34px at 45, 233px upside down.
+ *
+ * 5.5% is about 13px on the flame's 237px box, which sits in the quiet part
+ * of that curve. Tighter (2.5%, the first value tried) starts holding frames
+ * back at 18 degrees and would have cost the small frames on an ordinary
+ * page load — the very thing Noah asked for on 2026-11-28. Looser and a
+ * thrown mark keeps a visible gap under it.
+ *
+ * It is deliberately not zero either: anti-aliasing, the rounding of the
+ * published angle and the solver's own contact slack are each worth a pixel
+ * or two, and zero would reject a frame that is in fact on the ground.
+ */
+const GROUNDED_TOLERANCE = 0.055;
+
+/**
+ * How far from upright a body has to be before the rule above applies at
+ * all. Inside this band the frame the step asked for is the frame painted.
+ *
+ * Marks settle close to upright when they drop — measured over loads, the
+ * flame at -1, 0, +1, +2, -13 and -17.9 degrees, the sun at +1, the apple
+ * at -13, the ampersand at -5 — and across that band the opening frame
+ * floats by single digits. 45 degrees leaves all of it alone and still
+ * catches every pose that actually goes wrong: the flame on its tip at
+ * -148, on its side at 90, upside down at 180.
+ *
+ * It exists because the rule without it reached into ordinary page loads.
+ * The ampersand is the reason: it grows from its bottom-right corner, so
+ * its opening frame is 0px off the ground at +20 degrees and 38px off at
+ * -20, and holding it back at a lean that small cost most of its animation
+ * on a plain load. qa:objects caught that, on a different page each run.
+ */
+const UPRIGHT_DEG = 45;
 /** Between the object landing and its first cut. */
 const ENTER_DELAY_MS = 250;
 /**
@@ -359,12 +401,67 @@ export function ObjectFrames({
      reaching for it anyway is a use-before-declaration that lint rejects
      and that would capture a stale closure the first time the deps
      changed. */
+  /* NEVER PAINT A FRAME THAT HAS NOTHING UNDER IT (2026-11-28). Noah:
+     "Still some floating issues with the cultural olympiad flame icon."
+
+     The body is built from the FINISHED frame and never changes, so it
+     settles on whatever part of the finished shape is lowest. Upright that
+     part is the base, which every frame shares — the flame measured 0px of
+     float on a freshly loaded page. Thrown, it can settle on a part the
+     early frames do not have: at -148deg the flame balanced on its tip, and
+     the loop painted frame 1, the flame's BASE, 440px up in the air. Over
+     all 360 rest angles the opening frame hangs more than 20px clear at 79%
+     of them, worst case 233px.
+
+     So the step still decides WHEN to change frame; this decides whether
+     the frame it asked for is one the body could actually be resting on,
+     and holds at the first one that is. Upright that is frame 1 and nothing
+     changes, which is what keeps "the header plays every frame, however
+     small" true for the page as it loads. See lib/frameGround for why the
+     frames are not simply re-seated onto the contact instead.
+
+     NOT FOR A DRAWN OBJECT. Valley Strong's frames are strokes of one
+     drawing, uncovered by `reveal` in step with `step.frame`; showing a
+     different frame than the one being drawn would tear the two apart. It
+     floats by the same mechanism and is not fixed here. */
+  const hulls = drawn ? undefined : hullsFor(frames[0]);
+  const heroIndex = heroFrame - 1;
+  const seatDy = useCallback(
+    (i: number) =>
+      drawn || !inkBottom ? 0 : (inkBottom[heroIndex] ?? 0) - (inkBottom[i] ?? 0),
+    [drawn, inkBottom, heroIndex]
+  );
+  const grounded = useCallback(
+    (frame: number) => {
+      const el = rockRef.current;
+      if (!el || !hulls) return frame;
+      /* Published by useDropField on the body it owns; it INHERITS down to
+         here. Absent in the sticky bar, which has no physics and no floor,
+         so the bar keeps playing every frame. */
+      const raw = getComputedStyle(el).getPropertyValue("--nc-body-rot");
+      const rot = parseFloat(raw);
+      if (!Number.isFinite(rot)) return frame;
+      return Math.max(
+        frame,
+        firstGroundedFrame(
+          hulls,
+          heroIndex,
+          rot,
+          seatDy,
+          GROUNDED_TOLERANCE * width,
+          UPRIGHT_DEG
+        )
+      );
+    },
+    [hulls, heroIndex, seatDy, width]
+  );
+
   const advanceRef = useRef<() => void>(() => {});
   const advance = useCallback(() => {
     if (pausedRef.current) return;
     const steps = cycle.current;
     const step = steps[cursor.current % steps.length];
-    setShown(step.frame);
+    setShown(grounded(step.frame));
 
     stopAnims();
     if (drawn && step.nudge && strokes?.[step.frame]) {
@@ -405,7 +502,7 @@ export function ObjectFrames({
 
     cursor.current = (cursor.current + 1) % steps.length;
     timer.current = window.setTimeout(() => advanceRef.current(), hold);
-  }, [burn, drawn, nudgeKind, runMove, stopAnims, strokes]);
+  }, [burn, drawn, grounded, nudgeKind, runMove, stopAnims, strokes]);
 
   useEffect(() => {
     advanceRef.current = advance;

@@ -74,14 +74,22 @@ const LAST_HOLD_MS = 4200;
  *  then came all the way back", and "all the way back" means back to the
  *  base. Looking for frame 0 instead reported a mark that loops perfectly
  *  well as "not looping", because the lone opening frame it was watching for
- *  is exactly the one `baseFrame` exists to keep off the screen. */
+ *  is exactly the one `baseFrame` exists to keep off the screen.
+ *
+ *  `holdsBackWhenTipped` — does this mark stop painting its opening frame
+ *  once the body is past UPRIGHT_DEG from upright? True for every mark that
+ *  grows from much smaller than its finished self, which is all of them
+ *  except Sprouts (its first frame is already the full bag, so there is
+ *  never anything off the ground) and Valley Strong (drawn: its frames are
+ *  strokes of one drawing and the rule deliberately does not apply). See
+ *  "A growing mark must not paint a frame that is off the ground". */
 const PAGES = [
-  ["sprouts-farmers-market", 5, 620, false, true],
-  ["corita-art-center", 4, 1500, false, true],
-  ["socal-earth", 4, 1500, false, true],
-  ["cultural-olympiad-poster", 5, 550, false, true],
-  ["valley-strong-credit-union", 7, 1600, true, false, 1],
-  ["more-work", 7, 56, false, false],
+  ["sprouts-farmers-market", 5, 620, false, true, 0, false],
+  ["corita-art-center", 4, 1500, false, true, 0, true],
+  ["socal-earth", 4, 1500, false, true, 0, true],
+  ["cultural-olympiad-poster", 5, 550, false, true, 0, true],
+  ["valley-strong-credit-union", 7, 1600, true, false, 1, false],
+  ["more-work", 7, 56, false, false, 0, true],
 ];
 
 {
@@ -152,7 +160,7 @@ const fail = (slug, msg) => {
   failures++;
 };
 
-for (const [slug, frameCount, frameMs, drawn, nudges, base = 0] of PAGES) {
+for (const [slug, frameCount, frameMs, drawn, nudges, base = 0, holdsBackWhenTipped = false] of PAGES) {
   const before = failures;
   const page = await ctx.newPage();
   await page.goto(`${BASE}/${slug}`, { waitUntil: "domcontentloaded" });
@@ -275,6 +283,72 @@ for (const [slug, frameCount, frameMs, drawn, nudges, base = 0] of PAGES) {
         slug,
         `frames do not sit on one line: ${spread.toFixed(1)}px of spread across ${vals.length} frames ` +
           `(tolerance ${tol.toFixed(1)}px) — a small frame is floating`
+      );
+  }
+
+  /* GROUNDED WHEN TIPPED OVER. Seating above is measured in the element's
+     own coordinates, so it can only see the registration — it is blind to
+     the case this guards, which is the body coming to rest on a part of
+     itself that the early frames do not have. A flame balanced on its tip
+     painted frame 1, the flame's base, 440px up in the air.
+
+     The pose is published by useDropField as `--nc-body-rot` and read by
+     ObjectFrames, so overriding that one property drives the real decision
+     through the real code path. The physics only rewrites it when the
+     rounded angle CHANGES, so on a mark that has come to rest the override
+     stands. The element is not actually turned — this asks what the mark
+     decides to paint, not where the pixels land, which is the half a
+     browser can answer. */
+  if (holdsBackWhenTipped) {
+    const tipped = await page.evaluate(async (ms) => {
+      const bar = document.querySelector(".proj-bar-symbol");
+      const imgs = [...document.querySelectorAll('img[src*="project-animations"]')].filter(
+        (i) => !bar || !bar.contains(i)
+      );
+      /* The element that DECLARES the property, not merely one with a
+         transform: `seat()` puts an inline translateY on the img itself, so
+         `closest` would stop there and the override would never reach the
+         wrapper that reads it. Finding nothing is a finding — it means
+         useDropField has stopped publishing the pose. */
+      let body = imgs[0];
+      while (body && !body.style?.getPropertyValue("--nc-body-rot")) body = body.parentElement;
+      if (!body) return { error: "the mark's body publishes no --nc-body-rot" };
+      const was = body.style.getPropertyValue("--nc-body-rot");
+      const shown = () => {
+        const on = imgs.map((i) => getComputedStyle(i).opacity === "1");
+        return on.lastIndexOf(true);
+      };
+      body.style.setProperty("--nc-body-rot", "180");
+      /* Two things to get out of the way before counting. The frame already
+         on screen was chosen under the old pose and stays until the cycle
+         next steps — up to the opening hold — so it says nothing about the
+         new one; and the physics rewrites this property whenever the
+         rounded angle changes, so a body still creeping would wipe the
+         override. Hence: re-assert every poll, and start the tally at the
+         first frame CHANGE after the override. */
+      const before = shown();
+      const seen = new Set();
+      let counting = false;
+      const until = performance.now() + ms;
+      while (performance.now() < until) {
+        body.style.setProperty("--nc-body-rot", "180");
+        const top = shown();
+        if (!counting && top >= 0 && top !== before) counting = true;
+        if (counting && top >= 0) seen.add(top);
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      if (was) body.style.setProperty("--nc-body-rot", was);
+      else body.style.removeProperty("--nc-body-rot");
+      if (!seen.size) return { error: "the mark never changed frame while tipped over" };
+      return { lowest: Math.min(...seen), frames: [...seen].sort((x, y) => x - y) };
+    }, Math.min(cycleMs * 1.4 + 2000, 20000));
+
+    if (tipped.error) fail(slug, tipped.error);
+    else if (tipped.lowest === 0)
+      fail(
+        slug,
+        `upside down it still paints frame 1, which is off the ground there ` +
+          `(frames seen: ${tipped.frames.map((f) => f + 1).join(",")})`
       );
   }
 
