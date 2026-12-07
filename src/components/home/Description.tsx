@@ -59,6 +59,32 @@ const LINES_CENTER_UNITS = (381 + 882) / 2;
 const PHONE_LINES_CENTER_UNITS =
   (LINE_TOP + (LINE_TOP + (PHONE_LINE_COUNT - 1) * LINE_PITCH + RULE_OFFSET)) / 2;
 
+/**
+ * How far the reveal mask reaches PAST the text, left and right, in artboard
+ * units.
+ *
+ * 2026-11-29, Noah: "the r in 'graphic designer' is being sliced off
+ * slightly. The same is happening very slightly to the w after 'below'."
+ *
+ * Both are italic, and that is the whole of it. The mask is an
+ * overflow-hidden box that shrink-wraps the line, so its edges land on the
+ * text's ADVANCE width — the width the glyphs are spaced by. An italic's ink
+ * leans past that: the flag of a Quinn italic "r" overhangs its own advance,
+ * and the mask cut it off with a vertical edge, which is what Noah is
+ * seeing. Photographed at 3x before the fix, the r's top-right terminal is
+ * sheared flat.
+ *
+ * Padding rather than width, so the box grows around the text instead of the
+ * text moving inside it, and a negative margin of the same size on the left
+ * puts the line back where it was. It cannot be fixed with overflow-x:
+ * visible, because a box with one axis hidden resolves the other to auto.
+ *
+ * 14 units is about an eighth of the 105-unit type — several times the
+ * deepest overhang in this face, and still far less than the gap to the
+ * edge of the page.
+ */
+const MASK_SIDE_BLEED_UNITS = 14;
+
 /** Top of "His work can be seen below.", artboard units. */
 /* 1387 -> 1121 (2026-08-30). Noah: "reduce the distance between the first
  * section of text and the second by half." Measured at 1512 the gap between
@@ -237,7 +263,14 @@ export default function Description() {
    * LINE4_TOP_UNITS: on a phone the second block sat one full viewport below
    * the first, which measured 860px of nothing at 390. Half of that is still
    * a clear beat between the two thoughts without the page going empty. */
-  const phoneCloserY = PHONE_PARA1_BOTTOM_UNITS + phoneScreenUnits * 0.5;
+  /* A QUARTER SCREEN BETWEEN THE TWO BLOCKS, not half (2026-11-29). Noah:
+     "On mobile, reduce the space between the two bits of text by a half."
+     It was a whole screen when the two paragraphs had to not share one, then
+     half of that on 2026-08-30 as "still a clear beat between the two
+     thoughts without the page going empty", and half again now — the first
+     block grew from five lines to six today, so the beat reads longer than
+     it did at the same measurement. */
+  const phoneCloserY = PHONE_PARA1_BOTTOM_UNITS + phoneScreenUnits * 0.25;
   const closerY = phone ? phoneCloserY : LINE4_TOP_UNITS;
   const phoneHandCentreY =
     phoneCloserY + LINE_PITCH + RULE_OFFSET + PHONE_HAND_DROP_UNITS;
@@ -712,13 +745,14 @@ export default function Description() {
    *   who designs brands and identities
    *   for innovative and exciting businesses
    *
-   * Italic on "graphic designer", "brands and identities" and "innovative
-   * and exciting". Note that "businesses" is ROMAN this time, where in the
-   * previous revision it was italic. The closer stays "Check out my work
-   * below", italic on "work".
+   * Italic on "graphic designer", "brands and identities", "innovative" and
+   * "exciting" — but NOT on the "and" between the last two, which Noah asked
+   * for roman on 2026-11-29 after seeing it set. "businesses" is roman too,
+   * where in the morning's revision it was italic. The closer stays "Check
+   * out my work below", italic on "work".
    *
-   * NO FULL STOPS, which is a change and not an oversight: the copy he wrote
-   * has none, on either block, where the original ended both with one.
+   * FULL STOPS ON BOTH BLOCKS, also his, also after seeing it set — the copy
+   * as written had none, and both blocks end in one now.
    *
    * THE PHONE NEEDS SIX LINES FOR THIS ONE, where five did before — the
    * sentence is half as long again, and at five the longest line would run
@@ -728,18 +762,20 @@ export default function Description() {
   const DESKTOP_LINES = [
     <>I&rsquo;m a freelance {em("graphic designer")}</>,
     <>who designs {em("brands and identities")}</>,
-    <>for {em("innovative and exciting")} businesses</>,
+    <>
+      for {em("innovative")} and {em("exciting")} businesses.
+    </>,
   ];
   const PHONE_LINES = [
     <>I&rsquo;m a freelance</>,
     <>{em("graphic designer")}</>,
     <>who designs {em("brands")}</>,
     <>{em("and identities")} for</>,
-    <>{em("innovative and")}</>,
-    <>{em("exciting")} businesses</>,
+    <>{em("innovative")} and</>,
+    <>{em("exciting")} businesses.</>,
   ];
-  const DESKTOP_CLOSER = [<>Check out my {em("work")} below</>];
-  const PHONE_CLOSER = [<>Check out my</>, <>{em("work")} below</>];
+  const DESKTOP_CLOSER = [<>Check out my {em("work")} below.</>];
+  const PHONE_CLOSER = [<>Check out my</>, <>{em("work")} below.</>];
 
   const lineSet = phone ? PHONE_LINES : DESKTOP_LINES;
   const closerSet = phone ? PHONE_CLOSER : DESKTOP_CLOSER;
@@ -858,7 +894,13 @@ export default function Description() {
           <Place key={`l${i}`} x={36} y={lineY(i)} className="z-10">
             <div
               className="overflow-hidden"
-              style={{ height: `calc(var(--u) * ${MASK_DEPTH_UNITS})` }}
+              style={{
+                height: `calc(var(--u) * ${MASK_DEPTH_UNITS})`,
+                /* ROOM FOR THE ITALIC TO LEAN — see MASK_SIDE_BLEED_UNITS. */
+                paddingLeft: `calc(var(--u) * ${MASK_SIDE_BLEED_UNITS})`,
+                paddingRight: `calc(var(--u) * ${MASK_SIDE_BLEED_UNITS})`,
+                marginLeft: `calc(var(--u) * ${-MASK_SIDE_BLEED_UNITS})`,
+              }}
             >
               <div className="js-desc-line">
                 <FitText
@@ -896,7 +938,13 @@ export default function Description() {
           <Place key={`c${i}`} x={45} y={closerY + i * LINE_PITCH} className="z-10">
             <div
               className="overflow-hidden"
-              style={{ height: `calc(var(--u) * ${MASK_DEPTH_UNITS})` }}
+              style={{
+                height: `calc(var(--u) * ${MASK_DEPTH_UNITS})`,
+                /* ROOM FOR THE ITALIC TO LEAN — see MASK_SIDE_BLEED_UNITS. */
+                paddingLeft: `calc(var(--u) * ${MASK_SIDE_BLEED_UNITS})`,
+                paddingRight: `calc(var(--u) * ${MASK_SIDE_BLEED_UNITS})`,
+                marginLeft: `calc(var(--u) * ${-MASK_SIDE_BLEED_UNITS})`,
+              }}
             >
               <div className="js-desc-line-4">
                 <FitText
