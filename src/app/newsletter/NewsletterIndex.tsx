@@ -56,14 +56,17 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
                     alt=""
                     fill
                     sizes="(max-width: 768px) 100vw, 33vw"
-                    /* NOT inverted. Clearing the ground and inverting made
-                       a negative of it — the paper trapped inside the faces
-                       went black while the lines went white — which is the
-                       same fault Noah caught on the article's poster. It is
-                       a drawing on paper, so it keeps its paper: "If an
-                       image like this naturally has a white background, just
-                       keep it white." */
-                    className="object-cover"
+                    /* 2026-12-08, Noah: "The drawing used on the site is
+                       coming out strange. On light mode, make this have a
+                       white background. On dark mode, inverse it."
+                       His pencil drawing was authored white-on-black, and
+                       it was being shown as drawn in BOTH themes — a black
+                       box on a white page. The asset is now the light form
+                       (black on white, built by
+                       tools/newsletter-assets/build_issue01_assets.py) and
+                       the site's own utility turns it back over for dark
+                       mode, which is one file instead of two. */
+                    className="object-cover invert-on-dark"
                   />
                 ) : (
                   <span

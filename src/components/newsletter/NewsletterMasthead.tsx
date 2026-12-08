@@ -30,17 +30,21 @@ import TaglineBand from "./TaglineBand";
 /** Measured off "Desktop Newsletter Home", as percentages of the block. */
 const WORDMARK_ASPECT = "1622 / 476";
 /* The head is placed by its RIGHT edge, because that is the edge that lines
-   up with the end of the wordmark; and it is smaller than the Figma frame's
-   box because the file Noah drew with carries transparent padding around the
-   cut-out and the site's copy does not. Measured off a render against his
-   frame at the same width: his head's ink is 110px tall where mine came out
-   140, so the box loses that 21%. */
-/* Re-measured for HIS head file (2026-12-07). head-noneck's ink filled its
-   whole canvas; his carries padding and a neck, so the face is only 57.6%
-   of the file's width and starts 21.6% down it. The box grows and lifts by
-   exactly those amounts, which keeps the visible head the size and the
-   place it already was — and keeps its chin off the "a" in "irregular". */
-const HEAD = { right: 0, width: 23.3, top: -10.8, rotate: 15 };
+   up with the end of the wordmark.
+   2026-12-08: these numbers shrank because the ASSET changed, not because
+   the head did. The old file was Noah's email export, which carries a wide
+   transparent margin — the face was 57.6% of the canvas's width and started
+   21.6% down it — so the box had to be inflated to 23.3 and lifted to -10.8
+   to put a 13.4-wide head where it belongs. head-newsletter.v2.png is
+   cropped to its own ink, so the box IS the head and the numbers below are
+   simply where the head goes. They were derived from the old geometry
+   rather than re-judged (the ink's centre sat 11.62 in from the right and
+   6.70 down, and still does), so the head is the same size in the same
+   place, keeping its chin off the "a" in "irregular"; only the eyes are
+   fixed. The 15-degree turn is about the box centre, which in the old
+   padded file coincided with the ink's centre to within 0.02cqw — which is
+   why swapping a padded canvas for a tight one does not shift it. */
+const HEAD = { right: 4.91, width: 13.42, top: -3.12, rotate: 15 };
 /** The hand is drawn upright and turned a quarter turn to point at the word,
  *  so its box carries the UNROTATED width and is placed by its centre. */
 const HAND = { centreX: 25.45, centreY: 23.37, width: 9.5 };

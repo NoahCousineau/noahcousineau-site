@@ -138,30 +138,41 @@ export const HEAD_DARK: HeadAsset = {
   },
 };
 
-/* THE NEWSLETTER'S HEAD (2026-12-07).
+/* THE NEWSLETTER'S HEAD.
  *
- * Noah: "Try to use this head for the newsletter header graphic. The reason
- * I'm being particular is because this is the version that I use in the
- * email ... This is the same head that is used, just with more neck
- * showing. Make sure this still has the eye tracking function."
+ * 2026-12-08, Noah: "The eyes on the head are very strange. Try using the
+ * already established version of the head with eyes that we use in the
+ * 'about me' and extend the clipping below the neck to make this look like
+ * what we had on Figma."
  *
- * Same photograph, his own cut-out, and it arrived with the eyes intact —
- * so the sockets were cut into it here. Not by mapping the holes across
- * from head-noneck (tried: the two crops disagree by enough that the holes
- * landed on his eyelids) but by FINDING HIS EYES in the picture: the two
- * dark blobs in the band where eyes live, excluding anything hair-sized.
- * They came out at (467,915)-(554,944) and (747,903)-(826,930).
+ * He is right, and the first version's sockets were simply in the wrong
+ * place. It was built from his own email export by FINDING his eyes in the
+ * photograph — and what the search found was the shadowed lower lid of each
+ * eye, not the aperture. Both holes landed low and to the left, so his real
+ * eyes stayed visible beside two grey ellipses stamped on his cheeks. The
+ * giveaway was in the numbers all along: those holes filled 78% of their
+ * bounding boxes where a genuine almond-shaped socket fills about 66%.
  *
- * `widthPct` keeps head-noneck's ratio of pupil art to hole — 11.85 against
- * a 10.35% hole, so 1.145 — which is the margin that stops an extreme look
- * exposing the edge of the socket. */
+ * So this is head-noneck — Noah's own clipping, with his own correct
+ * sockets, the file the About page has used since August — with only its
+ * neck extended. tools/dark-head-pipeline/build_newsletter_head.py does it:
+ * the two files are the same photograph at the same scale, head-noneck sits
+ * in head.png's canvas at exactly (27, 61), and for canvas rows 1480-1600
+ * the two are the SAME PIXELS, so the neck can be handed over mid-row with
+ * no seam to blend. It ends where Noah's email version ends, which was
+ * measured rather than matched by eye: his crop aligns to head.png's canvas
+ * at rows 23..1856, so the cap is placed to finish at 1856. The result is
+ * 0.6836 w/h against his 0.6822 — the same head.
+ *
+ * The socket x fractions are head-noneck's unchanged, because the crop is
+ * the same width; only y moves, since the box got taller. */
 export const HEAD_NEWSLETTER: HeadAsset = {
-  src: "/assets/newsletter/head-newsletter.png",
-  aspect: "1333/2000",
-  aspectVal: 1333 / 2000,
+  src: "/assets/newsletter/head-newsletter.v2.png",
+  aspect: "1227/1795",
+  aspectVal: 1227 / 1795,
   eyes: {
-    left: { x: 0.3830, y: 0.4647, widthPct: 7.47 },
-    right: { x: 0.5900, y: 0.4582, widthPct: 6.79 },
+    left: { x: 0.2937, y: 0.4239, widthPct: 11.85 },
+    right: { x: 0.6272, y: 0.4183, widthPct: 12.22 },
     srcLeft: "/assets/about/eye-left.png",
     srcRight: "/assets/about/eye-right.png",
     backing: "#f3ddc9",
