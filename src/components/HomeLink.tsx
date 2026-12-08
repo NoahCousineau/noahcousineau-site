@@ -46,7 +46,13 @@ import { projectSlugFromPath } from "@/lib/projects";
  * everything else rather than fading against a dark background. */
 export default function HomeLink() {
   const pathname = usePathname() ?? "";
-  const show = pathname === "/about" || projectSlugFromPath(pathname) !== null;
+  /* 2026-12-07, Noah, of the newsletter pages: "Make sure that the C logo is
+     also in the top left like how it is on other pages." */
+  const show =
+    pathname === "/about" ||
+    pathname === "/newsletter" ||
+    pathname.startsWith("/newsletter/") ||
+    projectSlugFromPath(pathname) !== null;
   if (!show) return null;
 
   return (

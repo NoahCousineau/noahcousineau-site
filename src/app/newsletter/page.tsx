@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { newsletters, haystack } from "@/lib/newsletters";
+import { newsletters } from "@/lib/newsletters";
 import NewsletterIndex, { type IndexItem } from "./NewsletterIndex";
 
 export const metadata: Metadata = {
@@ -13,17 +13,13 @@ export const metadata: Metadata = {
 };
 
 export default function NewsletterPage() {
-  /* The search index is built on the server: it is the whole text of every
-     issue, and there is no reason to ship it twice or to make the browser
-     flatten it on every keystroke. */
   const items: IndexItem[] = newsletters.map((n) => ({
     slug: n.slug,
     issue: n.issue,
     dateLabel: n.dateLabel,
     title: n.title,
-    blurb: n.blurb,
     illustration: n.illustration,
-    find: haystack(n),
   }));
+
   return <NewsletterIndex items={items} />;
 }

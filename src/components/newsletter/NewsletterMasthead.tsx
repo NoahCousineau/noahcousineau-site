@@ -1,0 +1,167 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import HeadWithEyes from "@/components/HeadWithEyes";
+import TaglineBand from "./TaglineBand";
+
+/*
+ * THE NEWSLETTER'S OWN MASTHEAD (2026-12-07).
+ *
+ * Noah: "The very top header (the c logo and the switch) stay the same as we
+ * have on the site. The main header is different for the newsletters and
+ * stays the same both for the newsletter home and for the actual newsletter
+ * articles."
+ *
+ * So this sits UNDER the site's own furniture — ThemeToggle and HomeLink are
+ * rendered globally in layout.tsx and are untouched — and both /newsletter
+ * and /newsletter/[slug] open with it.
+ *
+ * EVERY SIZE IS A PERCENTAGE OF THIS BLOCK'S OWN WIDTH, measured off the
+ * Figma frame rather than guessed: the wordmark's ink runs 2.1% to 95.2%
+ * across it, the head's 81.8% to 94.7%, the hand's turned box 16.6% to
+ * 34.3%, and the tagline's rules sit 2.4% and 11.5% of the width below the
+ * wordmark. Proportional, because the mobile frame is the same drawing at a
+ * narrower measure — one layout, not two. `cqw` rather than `vw` so the
+ * block answers to the column it is in and not to the window.
+ */
+
+/** Measured off "Desktop Newsletter Home", as percentages of the block. */
+const WORDMARK_ASPECT = "1622 / 476";
+/* The head is placed by its RIGHT edge, because that is the edge that lines
+   up with the end of the wordmark; and it is smaller than the Figma frame's
+   box because the file Noah drew with carries transparent padding around the
+   cut-out and the site's copy does not. Measured off a render against his
+   frame at the same width: his head's ink is 110px tall where mine came out
+   140, so the box loses that 21%. */
+const HEAD = { right: 4.9, width: 13.4, top: -0.5, rotate: 15 };
+/** The hand is drawn upright and turned a quarter turn to point at the word,
+ *  so its box carries the UNROTATED width and is placed by its centre. */
+const HAND = { centreX: 25.45, centreY: 23.37, width: 9.5 };
+const TAGLINE = { gapAbove: 3.6 };
+const ARROW_L = { left: 2.6, width: 7.8 };
+const ARROW_R = { right: 5.3, width: 5.9 };
+
+/** Where the hand settles, and the swing it settles through.
+ *
+ *  Noah: "I want the hand to animate and tilt slightly like how it is
+ *  animated in the footer." The footer's hand plays a decaying rotational
+ *  wobble when it arrives, so these are FallenHand's own numbers rather than
+ *  a second invention of the same gesture. */
+const HAND_REST_DEG = 90;
+const HAND_SWING = [-22, 11, -7.5, 4.5, -2, 0];
+/* Longer than the footer's by half — 2026-12-07, Noah: "I would like the
+   hand to roll just for slightly longer." The shape of the swing is the
+   footer's; only the clock is slower, and there is one more small swing on
+   the end of it. */
+const HAND_SWING_SECONDS = [0.45, 0.54, 0.48, 0.42, 0.36];
+
+export default function NewsletterMasthead() {
+  const handRef = useRef<HTMLDivElement>(null);
+  /* Constant, but a ref because that is the shape HeadWithEyes reads — it
+     expects a live angle from hosts that actually turn. */
+  const headRotation = useRef(HEAD.rotate);
+
+  useEffect(() => {
+    const el = handRef.current;
+    if (!el) return;
+    /* A reader who has asked for less motion gets the pose and none of the
+       swing — the same bargain the rest of the site strikes. */
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gsap.set(el, { rotate: HAND_REST_DEG });
+      return;
+    }
+    const tl = gsap.timeline();
+    tl.set(el, { rotate: HAND_REST_DEG + HAND_SWING[0] });
+    HAND_SWING.slice(1).forEach((deg, i) => {
+      tl.to(el, {
+        rotate: HAND_REST_DEG + deg,
+        duration: HAND_SWING_SECONDS[i],
+        ease: i === 0 ? "sine.out" : "sine.inOut",
+      });
+    });
+    return () => {
+      tl.kill();
+    };
+  }, []);
+
+  return (
+    <header
+      className="relative w-full"
+      style={{ containerType: "inline-size" }}
+      aria-label="Cousineau's Irregular"
+    >
+      {/* The lockup. The box takes the wordmark's own aspect, so the head and
+          the hand can be placed against it in percentages and stay put at
+          any width. */}
+      <div className="relative w-full" style={{ aspectRatio: WORDMARK_ASPECT }}>
+        <Image
+          src="/assets/newsletter/wordmark.png"
+          alt="Cousineau's Irregular"
+          fill
+          priority
+          sizes="(max-width: 768px) 100vw, 90vw"
+          className="object-contain"
+        />
+
+        {/* HIS HEAD, AND IT WATCHES THE CURSOR. Noah: "I do not want my head
+            to move, but I DO want the eyes to track the cursor like how we
+            have on the 'about me' page."
+
+            It is the same photograph as the about page's — the site's copy
+            already has the sockets cut out of it and the pupils wired behind
+            them — so this is that component rather than a second go at the
+            same trick. No `rotationRef`, because the head does not turn and
+            HeadWithEyes only wants one so it can counter-rotate against a
+            host that does. */}
+        <div
+          className="absolute"
+          style={{
+            right: `${HEAD.right}cqw`,
+            top: `${HEAD.top}cqw`,
+            width: `${HEAD.width}cqw`,
+            rotate: `${HEAD.rotate}deg`,
+          }}
+        >
+          <HeadWithEyes priority alt="" rotationRef={headRotation} />
+        </div>
+
+        {/* The pointing hand, a quarter turn onto its side so it points at
+            the word. The rotation lives on the inner box so the wobble can
+            run on it without fighting the placement on the outer one. */}
+        <div
+          className="absolute"
+          style={{
+            left: `${HAND.centreX}cqw`,
+            top: `${HAND.centreY}cqw`,
+            width: `${HAND.width}cqw`,
+            translate: "-50% -50%",
+          }}
+        >
+          <div
+            ref={handRef}
+            className="relative w-full"
+            style={{ aspectRatio: "900 / 1532" }}
+          >
+            <Image
+              src="/assets/newsletter/pointing-hand.png"
+              alt=""
+              fill
+              priority
+              sizes="12vw"
+              className="object-contain"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* The line under the lockup. Same component as the subscribe line on
+          the index — see TaglineBand. */}
+      <TaglineBand marginTop={TAGLINE.gapAbove}>
+        irregular updates from an&nbsp;
+        <span className="italic">irregular</span>&nbsp;designer
+      </TaglineBand>
+    </header>
+  );
+}

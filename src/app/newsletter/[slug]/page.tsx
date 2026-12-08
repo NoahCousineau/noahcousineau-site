@@ -2,21 +2,69 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { Libre_Baskerville, Instrument_Sans } from "next/font/google";
 
+import NewsletterMasthead from "@/components/newsletter/NewsletterMasthead";
 import { getIssue, allIssueSlugs, type NewsletterBlock } from "@/lib/newsletters";
 
 const EMAIL = "noah@noahcousineau.com";
 
-/* Typed by hand rather than with Next's generated `PageProps<"...">`: that
-   type is written during a build, so a route that has never been built does
-   not have one yet and `tsc` fails on a page it cannot see. */
+/*
+ * THE EMAIL'S OWN FACES, self-hosted.
+ *
+ * Noah: "I want the formatting used on this page to be EXACTLY THE SAME AS A
+ * USER WOULD RECEIVE IN EMAIL. It needs to look identical with the exception
+ * of leaving out the email header and blue background."
+ *
+ * These are the two families the beehiiv email actually asks for, read out of
+ * the sent HTML rather than guessed at: headings in Instrument Sans 700, body
+ * in Libre Baskerville. Loaded through next/font so they are served from this
+ * domain — the email asks Google for them on open, and a page does not have
+ * to repeat that.
+ */
+const bodyFace = Libre_Baskerville({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--nl-body",
+});
+const headingFace = Instrument_Sans({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+  variable: "--nl-heading",
+});
+
+/*
+ * EVERY NUMBER BELOW IS THE EMAIL'S, measured out of the HTML beehiiv sent
+ * on 30 November rather than off a screenshot:
+ *
+ *   frame            670px, with the text cells padded 0 40px
+ *   body             Libre Baskerville 16px/1.5, #374151, 12px above and below
+ *   headings         Instrument Sans 700 24px/1.333, #111827, 16px above / 4px below
+ *   links            #0C4A6E, underlined, italic
+ *   ground           #FFFFFF
+ *
+ * The blue (#0D00BF) that surrounds all of this in the inbox is the one thing
+ * deliberately dropped, along with the email's own header — his two
+ * exceptions.
+ */
+const FRAME_PX = 670;
+const SIDE_PAD_PX = 40;
+/* The four colours live in globals.css under .nl-article, because dark mode
+   needs the inverse of each and a stylesheet is where a theme belongs. */
+const INK = "var(--nl-ink)";
+const HEADING_INK = "var(--nl-head)";
+const LINK_INK = "var(--nl-link)";
+const PAPER = "var(--nl-paper)";
+
 type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
   return allIssueSlugs().map((slug) => ({ slug }));
 }
 
-// Next.js 16: params is a Promise.
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug } = await props.params;
   const issue = getIssue(slug);
@@ -25,60 +73,81 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: issue.title,
     description: issue.blurb,
     alternates: { canonical: `/newsletter/${issue.slug}` },
-    // See the note on the index's metadata.
     robots: { index: false, follow: false },
   };
 }
 
-/*
- * ONE ISSUE, READ HERE (2026-11-29).
- *
- * Noah: "I want the web version to live on my portfolio site. I don't want
- * it linking elsewhere. I want the writing and links from the email to
- * directly populate and be reformatted for the portfolio site."
- *
- * So this renders the issue's blocks in this site's type rather than
- * dropping beehiiv's email HTML into the page — see the note at the top of
- * lib/newsletters for why that HTML is unusable here.
- */
 function Block({ block }: { block: NewsletterBlock }) {
   switch (block.type) {
     case "heading":
       return (
         <h2
-          className="mt-[10vh] mb-6 tracking-tight leading-[1.05]"
-          style={{ fontSize: "var(--text-title)" }}
+          style={{
+            fontFamily: "var(--nl-heading), Helvetica, Arial, sans-serif",
+            fontWeight: 700,
+            fontSize: 24,
+            lineHeight: 1.333,
+            color: HEADING_INK,
+            margin: 0,
+            paddingTop: 16,
+            paddingBottom: 4,
+          }}
         >
           {block.text}
         </h2>
       );
     case "para":
       return (
-        <p className="mt-6 max-w-[62ch] leading-[1.5]" style={{ fontSize: "var(--text-body)" }}>
+        <p
+          style={{
+            fontFamily: "var(--nl-body), Georgia, serif",
+            fontSize: 16,
+            lineHeight: 1.5,
+            color: INK,
+            margin: 0,
+            padding: "12px 0",
+          }}
+        >
           {block.text}
         </p>
       );
     case "image": {
-      /* An ornament is drawn at a fraction of the column: in the email these
-         are section dividers a couple of hundred pixels wide, and running
-         them full width turns a separator into a billboard. */
-      const ornament = block.width === "ornament";
+      /* An ornament is one of the little drawings that separate the sections
+         — a star, a rule, the sign-off worm. The email centres them at their
+         own size; a picture that belongs to the writing runs the measure. */
+      /* A `rule` is one of the full-measure dividers — 5000x320 of hairline
+         with a star at each end — or the sign-off worm, which is the same
+         shape. 2026-12-07, Noah: "The lines/rules on the actual newsletter
+         are too narrow, they should be the width of the newsletter like how
+         I had in the email and figma." They had been capped at 220px, which
+         turned a rule into a dash. */
+      const rule = block.width === "rule";
       return (
-        <figure className={ornament ? "mt-[8vh] max-w-[14rem]" : "mt-[6vh] max-w-[46rem]"}>
-          {/* Unsized remote art: `width`/`height` are the box this is drawn
-              INTO, and the CSS below lets it keep its own proportions. */}
+        <figure
+          style={{
+            margin: rule ? "24px 0" : "16px 0",
+            maxWidth: "100%",
+            textAlign: "center",
+          }}
+        >
           <Image
             src={block.src}
             alt={block.caption ?? ""}
             width={1400}
             height={1000}
-            sizes={ornament ? "14rem" : "(max-width: 900px) 100vw, 46rem"}
-            className="w-full h-auto"
+            sizes={`${FRAME_PX - SIDE_PAD_PX * 2}px`}
+            style={{ width: "100%", height: "auto" }}
           />
           {block.caption ? (
             <figcaption
-              className="mt-3 uppercase tracking-widest"
-              style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
+              style={{
+                fontFamily: "var(--nl-body), Georgia, serif",
+                fontSize: 12,
+                lineHeight: 1.5,
+                color: INK,
+                paddingTop: 8,
+                textAlign: "left",
+              }}
             >
               {block.caption}
             </figcaption>
@@ -86,33 +155,77 @@ function Block({ block }: { block: NewsletterBlock }) {
         </figure>
       );
     }
-    case "embed":
-      /* A LINK, NOT AN IFRAME, for now. An embed loads TikTok's or YouTube's
-         script into the page and tells them who is reading before anyone has
-         pressed play. Worth doing properly when the design lands; not worth
-         doing silently on a test page. */
+    case "embed": {
+      /* REAL EMBEDS (2026-12-07, Noah: "Try real embeds"). The email shows a
+         poster frame that opens the app; these play in place, which is what
+         the Figma's screenshot of Gmail looks like anyway.
+
+         YouTube goes through youtube-nocookie, which is the same player
+         without the tracking cookie until someone presses play. TikTok has
+         no such option — the moment this renders, TikTok knows a reader is
+         here. That is the trade an embed is, and it is the one he asked
+         for. `loading="lazy"` at least holds it back until it is scrolled
+         to. */
+      const youtubeId =
+        block.kind === "youtube"
+          ? (block.url.match(/[?&]v=([\w-]{6,})/) ?? [])[1]
+          : undefined;
+      const tiktokId =
+        block.kind === "tiktok"
+          ? (block.url.match(/\/video\/(\d+)/) ?? [])[1]
+          : undefined;
+      const src = youtubeId
+        ? `https://www.youtube-nocookie.com/embed/${youtubeId}`
+        : tiktokId
+          ? `https://www.tiktok.com/embed/v2/${tiktokId}`
+          : null;
+      if (!src) {
+        return (
+          <p style={{ fontFamily: "var(--nl-body), Georgia, serif", fontSize: 16, lineHeight: 1.5, color: INK, margin: 0, padding: "12px 0" }}>
+            <a href={block.url} target="_blank" rel="noopener noreferrer" style={{ color: LINK_INK, textDecoration: "underline", fontStyle: "italic" }}>
+              {block.title}
+            </a>
+          </p>
+        );
+      }
+      /* TikTok's own player is portrait with a chrome bar; YouTube's is
+         16:9. Both are capped so neither runs wider than the measure. */
+      const portrait = block.kind === "tiktok";
       return (
-        <a
-          href={block.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-[6vh] block border border-current/25 p-6 transition-colors duration-(--dur-fast) hover:border-current"
+        <div
+          style={{
+            margin: "16px auto",
+            maxWidth: portrait ? 325 : "100%",
+            aspectRatio: portrait ? "325 / 740" : "16 / 9",
+          }}
         >
-          <span
-            className="uppercase tracking-widest block"
-            style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
-          >
-            Watch on {block.kind === "tiktok" ? "TikTok" : "YouTube"}
-          </span>
-          <span className="mt-2 block" style={{ fontSize: "var(--text-body)" }}>
-            {block.title}
-          </span>
-        </a>
+          <iframe
+            src={src}
+            title={block.title}
+            loading="lazy"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            style={{ width: "100%", height: "100%", border: 0 }}
+          />
+        </div>
       );
+    }
     case "email":
       return (
-        <p className="mt-6" style={{ fontSize: "var(--text-body)" }}>
-          <a className="underline underline-offset-4" href={`mailto:${EMAIL}`}>
+        <p
+          style={{
+            fontFamily: "var(--nl-body), Georgia, serif",
+            fontSize: 16,
+            lineHeight: 1.5,
+            color: INK,
+            margin: 0,
+            padding: "12px 0",
+          }}
+        >
+          <a
+            href={`mailto:${EMAIL}`}
+            style={{ color: LINK_INK, textDecoration: "underline", fontStyle: "italic" }}
+          >
             {EMAIL}
           </a>
         </p>
@@ -126,43 +239,67 @@ export default async function NewsletterIssuePage(props: Props) {
   if (!issue) notFound();
 
   return (
-    <main className="px-(--gutter) py-[16vh] max-w-(--maxw) mx-auto">
-      <Link
-        href="/newsletter"
-        className="uppercase tracking-widest underline underline-offset-4"
-        style={{ fontSize: "var(--text-caption)" }}
+    <main
+      className={`${bodyFace.variable} ${headingFace.variable} mx-auto w-full max-w-(--maxw) px-(--gutter) pt-[14vh] pb-[12vh]`}
+    >
+      <NewsletterMasthead />
+
+      {/* THE ISSUE, ON ITS OWN SHEET. The email's ground is white and its
+          text is a warm near-black, and both stay that way here whatever the
+          site's theme is doing around them — "it needs to look identical".
+          The sheet is what makes that read as a choice rather than as a page
+          that forgot to switch. */}
+      <article
+        style={{
+          background: PAPER,
+          maxWidth: FRAME_PX,
+          margin: "7vh auto 0",
+          padding: `40px ${SIDE_PAD_PX}px`,
+        }}
       >
-        ← All issues
-      </Link>
-
-      <header className="mt-[8vh] border-t border-current/25 pt-6">
-        <p
-          className="uppercase tracking-widest"
-          style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
+        {/* "Issue 01 / November 30th 2026", centred between two blue stars,
+            exactly as the email opens. */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 24,
+            paddingBottom: 8,
+          }}
         >
-          Issue {String(issue.issue).padStart(2, "0")} · {issue.dateLabel}
-        </p>
-        <h1
-          className="mt-4 tracking-tight leading-[0.95] max-w-[18ch]"
-          style={{ fontSize: "var(--text-display)" }}
-        >
-          {issue.title}
-        </h1>
-      </header>
+          <Image src="/assets/newsletter/star-blue-6.png" alt="" width={400} height={425} style={{ width: 22, height: "auto" }} />
+          <p
+            style={{
+              fontFamily: "var(--nl-body), Georgia, serif",
+              fontSize: 16,
+              lineHeight: 1.5,
+              color: INK,
+              margin: 0,
+              textAlign: "center",
+            }}
+          >
+            Issue {String(issue.issue).padStart(2, "0")}
+            <br />
+            <span style={{ fontSize: 12 }}>{issue.dateLabel}</span>
+          </p>
+          <Image src="/assets/newsletter/star-blue-5.png" alt="" width={400} height={428} style={{ width: 22, height: "auto" }} />
+        </div>
 
-      <article className="mt-[6vh] max-w-[72rem]">
         {issue.blocks.map((b, i) => (
           <Block key={i} block={b} />
         ))}
       </article>
 
-      <Link
-        href="/newsletter"
-        className="mt-[12vh] inline-block uppercase tracking-widest underline underline-offset-4"
-        style={{ fontSize: "var(--text-caption)" }}
-      >
-        ← All issues
-      </Link>
+      <div style={{ marginTop: "6vh", textAlign: "center" }}>
+        <Link
+          href="/newsletter"
+          className="uppercase tracking-widest underline underline-offset-4"
+          style={{ fontSize: "var(--text-caption)" }}
+        >
+          ← All issues
+        </Link>
+      </div>
     </main>
   );
 }

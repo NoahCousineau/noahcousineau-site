@@ -1,5 +1,5 @@
 {
-  "_note": "One entry per issue. Hand-kept for now; qa/newsletter-sync is the next step (see CLAUDE.md). `illustration` is the drawing that stands for the issue on /newsletter — null until Noah draws it, and the box falls back to the issue number. `width` on an image is 'ornament' for the stars, rules and sign-off gif — the small drawings that separate sections — and 'column' for a picture that is part of the writing.",
+  "_note": "One entry per issue. Hand-kept for now. `width` on an image is 'rule' for the full-measure dividers and the sign-off worm, and 'column' for a picture that is part of the writing. The files are local copies of what beehiiv holds, with the white surround flooded out so nothing sits on a white slab in dark mode.",
   "issues": [
     {
       "slug": "welcome-to-the-irregular",
@@ -16,15 +16,9 @@
         "mascots"
       ],
       "illustration": null,
-      "thumbnail": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/dac91456-1b4f-479c-abbe-3ab0ba536c4b/2026_Newsleter_Thumbnail-02.png?t=1794384053",
+      "thumbnail": "/assets/newsletter/issues/01/2026_Newsleter_Thumbnail-02.png",
       "beehiivId": "post_02de5c1b-c5aa-4bd0-825c-5bb8e7ab15ea",
       "blocks": [
-        {
-          "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/c017300d-05ea-46de-a97a-c618586b00d2/BlueStar6.png?t=1794385240",
-          "caption": "",
-          "width": "ornament"
-        },
         {
           "type": "heading",
           "text": "Welcome To The Irregular"
@@ -35,9 +29,9 @@
         },
         {
           "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/4901be13-2d8b-4772-b6b9-119c2119c938/2026_Newsleter_Rules-03.png?t=1794520304",
+          "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-03.png",
           "caption": "",
-          "width": "ornament"
+          "width": "rule"
         },
         {
           "type": "heading",
@@ -71,9 +65,9 @@
         },
         {
           "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/e1154b99-9164-4dba-ad0e-7c0ffb21b851/2026_Newsleter_Rules-04.png?t=1794520523",
+          "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-04.png",
           "caption": "",
-          "width": "ornament"
+          "width": "rule"
         },
         {
           "type": "heading",
@@ -123,21 +117,21 @@
         },
         {
           "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/f38390db-c652-4ef7-9f26-3c7303d594db/1iixx9dsq4wh1.jpg?t=1795930132",
+          "src": "/assets/newsletter/issues/01/1iixx9dsq4wh1.png",
           "caption": "An Anti Liberty Biberty poster, found on r/Cleveland.",
           "width": "column"
         },
         {
           "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/31644387-94b8-4048-ab7c-e325b05591ce/images-1.jpg?t=1795930260",
+          "src": "/assets/newsletter/issues/01/images-1.png",
           "caption": "AI meme showing Liberty Biberty being deepfried for Thanksgiving, from @OldRowOfficial on Instagram.",
           "width": "column"
         },
         {
           "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/d6f31b70-002f-4078-a2e6-1b8493670d9c/2026_Newsleter_Rules-05.png?t=1794520538",
+          "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-05.png",
           "caption": "",
-          "width": "ornament"
+          "width": "rule"
         },
         {
           "type": "heading",
@@ -148,9 +142,9 @@
         },
         {
           "type": "image",
-          "src": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/0e7edd59-5fb8-4d61-8584-64f0ba882621/Worm_Gif.gif?t=1794519437",
+          "src": "/assets/newsletter/issues/01/Worm_Gif.gif",
           "caption": "",
-          "width": "ornament"
+          "width": "rule"
         }
       ]
     }

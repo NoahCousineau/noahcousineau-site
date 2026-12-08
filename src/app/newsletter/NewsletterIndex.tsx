@@ -1,131 +1,129 @@
-"use client";
-
 import Link from "next/link";
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import NewsletterMasthead from "@/components/newsletter/NewsletterMasthead";
+import TaglineBand from "@/components/newsletter/TaglineBand";
+import DraggableSpinCard from "@/components/DraggableSpinCard";
+
+/** Where "subscribe" goes. beehiiv's own sign-up page for the publication —
+ *  the about page's envelope points at the publication's front door, and
+ *  Noah asked for this one to go straight to the form: "I want the letter
+ *  animation to link to the email subscribe page with beehiiv." */
+const SUBSCRIBE_URL = "https://noahs-newsletter-4eac34.beehiiv.com/subscribe";
 
 export type IndexItem = {
   slug: string;
   issue: number;
   dateLabel: string;
   title: string;
-  blurb: string;
   illustration: string | null;
-  /** Everything in the issue, lowercased — see `haystack` in lib/newsletters. */
-  find: string;
 };
 
 /*
- * THE INDEX. Illustrations in boxes, newest first, and a field that filters
- * them. Noah, 2026-11-29: "make it like a typical project page with a
- * clickable box for the newsletter", and before that: "Newsletter
- * illustrations will be sequenced chronologically and users can also search
- * for certain newsletters or topics using a search bar."
+ * THE NEWSLETTER'S FRONT PAGE (2026-12-07, built to Noah's Figma).
  *
- * Deliberately plain. He has said twice that the design is still to come —
- * this is the page's STRUCTURE and its behaviour, in the site's own type and
- * spacing, so there is something to click before there is something to look
- * at. Everything here expects to be redrawn.
+ * "Below that, stories are organized on a 3 column grid. We don't need a
+ * search bar yet nor do we need page numbers as I can't imagine I'll be
+ * writing TONS of stories and newsletters. The newsletters are organized
+ * chronologically so that the top left is the most recent. For now we only
+ * have one newsletter live, so we will only see one on the actual site."
+ *
+ * The search field that stood here is gone — it was built from his first
+ * brief, the design that followed has no room for one, and a field that
+ * filters one card is furniture pretending to be a tool. `haystack` stays in
+ * lib/newsletters for when there is an archive worth searching.
+ *
+ * "For the mobile version, everything is the same except that the 3 column
+ * grid becomes just one column." Nothing else changes, so nothing else is
+ * written twice.
  */
 export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
-  const [q, setQ] = useState("");
-  const needle = q.trim().toLowerCase();
-  const shown = useMemo(
-    () => (needle ? items.filter((i) => i.find.includes(needle)) : items),
-    [items, needle]
-  );
-
   return (
-    <main className="px-(--gutter) py-[16vh] max-w-(--maxw) mx-auto">
-      <h1
-        className="uppercase leading-[0.85] tracking-tight"
-        style={{ fontSize: "var(--text-display)" }}
-      >
-        Newsletter
-      </h1>
-      <p
-        className="mt-6 max-w-[48ch]"
-        style={{ fontSize: "var(--text-body)" }}
-      >
-        <span className="italic" style={{ fontFamily: "var(--font-serif)" }}>
-          Cousineau&rsquo;s Irregular
-        </span>{" "}
-        — an irregular design career is all I can promise.
-      </p>
+    <main className="mx-auto w-full max-w-(--maxw) px-(--gutter) pt-[14vh] pb-[12vh]">
+      <NewsletterMasthead />
 
-      <div className="mt-[8vh] border-b border-current/20 pb-2 flex items-baseline gap-4">
-        <label
-          htmlFor="nl-search"
-          className="uppercase tracking-widest shrink-0"
-          style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
+      <ul className="mt-[7vh] grid list-none grid-cols-1 gap-x-(--gutter) gap-y-[6vh] p-0 md:grid-cols-3">
+        {items.map((n) => (
+          <li key={n.slug}>
+            <Link href={`/newsletter/${n.slug}`} className="group block no-underline">
+              {/* THE BOX IS THE STORY. Noah draws one illustration per issue
+                  and it stands in the keyline frame; until there is one, the
+                  issue number stands in its place, which is the whole reason
+                  the number is data and not part of a picture. */}
+              <div className="relative aspect-[4/3] overflow-hidden border border-current transition-transform duration-(--dur-fast) ease-(--ease-out-expo) group-hover:-translate-y-1">
+                {n.illustration ? (
+                  <Image
+                    src={n.illustration}
+                    alt=""
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span
+                    className="absolute inset-0 grid place-items-center leading-none opacity-15"
+                    style={{ fontSize: "var(--text-display)" }}
+                    aria-hidden
+                  >
+                    {String(n.issue).padStart(2, "0")}
+                  </span>
+                )}
+              </div>
+              <p
+                className="mt-3 mb-0"
+                style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
+              >
+                Issue {String(n.issue).padStart(2, "0")} &middot; {n.dateLabel}
+              </p>
+              <h2
+                className="mt-1 mb-0 font-normal tracking-tight"
+                style={{ fontSize: "var(--text-heading)" }}
+              >
+                {n.title}
+              </h2>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {/* THE ENVELOPE COMES BACK (2026-12-07). Noah: "I would like the
+          spinning envelope to return to this page, just underneath the
+          oldest story. This will be between the oldest story and the
+          footer."
+
+          It is the about page's envelope — the same component, the same
+          artwork, the same backwards spin — rather than a second one that
+          merely looks like it. No clay arrows aimed at it: "I DO NOT want
+          the arrows pointing to the letter." The line above it is the
+          masthead's own band, which is what "formatted the same way as
+          'irregular updates from an irregular designer'" asks for. */}
+      {/* The card sizes itself in artboard units, so the section has to
+          declare one. Twice the size on a phone, which is what the about
+          page does with the same card and for the same reason — a 26%-wide
+          envelope on a 390px screen is a stamp. */}
+      <section
+        className="nl-u mt-[12vh] w-full"
+        style={{ containerType: "inline-size" }}
+        aria-label="Subscribe"
+      >
+        <TaglineBand arrows={false}>subscribe to my newsletter</TaglineBand>
+        <a
+          href={SUBSCRIBE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="mx-auto mt-[4cqw] block w-fit no-underline"
         >
-          Search
-        </label>
-        <input
-          id="nl-search"
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="a topic, a word, an issue number"
-          /* `bg-transparent` and no ring: the rule under the row is the
-             field. A box inside a box would be two frames around nothing. */
-          className="w-full bg-transparent outline-none placeholder:opacity-40"
-          style={{ fontSize: "var(--text-body)" }}
-        />
-      </div>
+          <DraggableSpinCard
+            frontSrc="/assets/about/envelope-front.webp"
+            backSrc="/assets/about/envelope-back.webp"
+            rotationSpeedDegPerSec={-75}
+            widthUnits={504}
+            alt="Subscribe to Cousineau's Irregular"
+            invertOnDark
+            edge={false}
+          />
+        </a>
+      </section>
 
-      {shown.length === 0 ? (
-        <p className="mt-[8vh]" style={{ fontSize: "var(--text-body)" }}>
-          Nothing in the archive matches{" "}
-          <span className="italic" style={{ fontFamily: "var(--font-serif)" }}>
-            {q}
-          </span>
-          .
-        </p>
-      ) : (
-        <ul className="mt-[8vh] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-(--gutter) list-none p-0 m-0">
-          {shown.map((n) => (
-            <li key={n.slug}>
-              <Link href={`/newsletter/${n.slug}`} className="group block">
-                {/* THE BOX. The illustration goes in it; until there is one,
-                    the issue number stands in, which is why the number is
-                    data rather than part of a picture. */}
-                <div className="relative aspect-[4/5] overflow-hidden border border-current/25 transition-colors duration-(--dur-fast) group-hover:border-current">
-                  {n.illustration ? (
-                    <Image
-                      src={n.illustration}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover transition-transform duration-700 ease-(--ease-out-expo) group-hover:scale-105"
-                    />
-                  ) : (
-                    <span
-                      className="absolute inset-0 grid place-items-center leading-none opacity-15 transition-opacity duration-(--dur-fast) group-hover:opacity-30"
-                      style={{ fontSize: "var(--text-display)" }}
-                      aria-hidden
-                    >
-                      {String(n.issue).padStart(2, "0")}
-                    </span>
-                  )}
-                </div>
-                <p
-                  className="mt-4 uppercase tracking-widest"
-                  style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
-                >
-                  Issue {String(n.issue).padStart(2, "0")} · {n.dateLabel}
-                </p>
-                <h2 className="mt-1 tracking-tight" style={{ fontSize: "var(--text-heading)" }}>
-                  {n.title}
-                </h2>
-                <p className="mt-2 max-w-[42ch]" style={{ fontSize: "var(--text-body)" }}>
-                  {n.blurb}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
     </main>
   );
 }

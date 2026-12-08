@@ -22,10 +22,12 @@ import data from "@/content/newsletters.json";
 export type NewsletterBlock =
   | { type: "heading"; text: string }
   | { type: "para"; text: string }
-  /* `width`: an ornament is one of the little drawings that separate the
-     sections — a star, a rule, the sign-off worm — and is drawn small. A
-     column image is part of the writing and runs the width of it. */
-  | { type: "image"; src: string; caption?: string; width?: "ornament" | "column" }
+  /* `width`: a RULE is one of the full-measure dividers that separate the
+     sections — 5000x320 of hairline with a star at each end — or the
+     sign-off worm, which is the same shape. A COLUMN image is a picture
+     inside the writing. Both run the measure; the distinction is what they
+     are, which is what a caption and the spacing around them key off. */
+  | { type: "image"; src: string; caption?: string; width?: "rule" | "column" }
   | { type: "embed"; kind: "tiktok" | "youtube"; url: string; title: string }
   /* The sign-off. The address is written where this is rendered rather than
      copied into the content file, so an old issue cannot keep a stale one —

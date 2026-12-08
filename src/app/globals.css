@@ -1108,3 +1108,45 @@ body {
 :root[data-force-dark] [data-theme-toggle] {
   display: none;
 }
+
+/* THE NEWSLETTER'S ARTBOARD UNIT.
+   DraggableSpinCard sizes itself in `--u`, the artboard unit the home and
+   project pages set up; the newsletter pages are not artboards, so the
+   subscribe section declares one of its own against its container. Doubled
+   below the md breakpoint for the same reason the about page doubles the
+   card there — a 26%-wide envelope on a 390px screen is a stamp. */
+.nl-u {
+  --u: calc(100cqw / 1920);
+}
+@media (max-width: 767px) {
+  .nl-u {
+    --u: calc(100cqw / 900);
+  }
+}
+
+/*
+  THE NEWSLETTER ISSUE, AND WHAT IT DOES IN THE DARK.
+
+  The email's own palette, read out of the HTML beehiiv sent: #374151 text
+  and #111827 headings on #FFFFFF, links #0C4A6E. In light mode the page
+  carries those exactly, because Noah asked for the article to look identical
+  to the email.
+
+  2026-12-07: "When in darkmode, let's see what it looks like when inverted."
+  So dark mode is the literal inverse of each of those four — including the
+  link, which inverts from a deep blue to a warm orange. That is what
+  inverting means rather than what a palette would choose, and it is the
+  thing he asked to see.
+*/
+.nl-article {
+  --nl-paper: #ffffff;
+  --nl-ink: #374151;
+  --nl-head: #111827;
+  --nl-link: #0c4a6e;
+}
+:root[data-theme="dark"] .nl-article {
+  --nl-paper: #000000;
+  --nl-ink: #c8beae;
+  --nl-head: #eee7d8;
+  --nl-link: #f3b591;
+}
