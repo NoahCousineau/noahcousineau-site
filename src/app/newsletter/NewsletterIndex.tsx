@@ -37,108 +37,113 @@ export type IndexItem = {
  * written twice.
  */
 export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
+  /* The masthead is a direct child of a FULL-WIDTH main so that it can run
+     its rules to the screen edge on desktop without 100vw, which would have
+     overhung by a scrollbar's width. Everything after it keeps the page's
+     own measure, in the div below. */
   return (
-    <main className="mx-auto w-full max-w-(--maxw) px-(--gutter) pt-[14vh] pb-[12vh]">
+    <main className="w-full pt-[14vh] pb-[12vh]">
       <NewsletterMasthead />
 
-      <ul className="mt-[7vh] grid list-none grid-cols-1 gap-x-(--gutter) gap-y-[6vh] p-0 md:grid-cols-3">
-        {items.map((n) => (
-          <li key={n.slug}>
-            <Link href={`/newsletter/${n.slug}`} className="group block no-underline">
-              {/* THE BOX IS THE STORY. Noah draws one illustration per issue
-                  and it stands in the keyline frame; until there is one, the
-                  issue number stands in its place, which is the whole reason
-                  the number is data and not part of a picture. */}
-              <div className="relative aspect-[4/3] overflow-hidden border border-current transition-transform duration-(--dur-fast) ease-(--ease-out-expo) group-hover:-translate-y-1">
-                {n.illustration ? (
-                  <Image
-                    src={n.illustration}
-                    alt=""
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    /* 2026-12-08, Noah: "The drawing used on the site is
-                       coming out strange. On light mode, make this have a
-                       white background. On dark mode, inverse it."
-                       His pencil drawing was authored white-on-black, and
-                       it was being shown as drawn in BOTH themes — a black
-                       box on a white page. The asset is now the light form
-                       (black on white, built by
-                       tools/newsletter-assets/build_issue01_assets.py) and
-                       the site's own utility turns it back over for dark
-                       mode, which is one file instead of two. */
-                    className="object-cover invert-on-dark"
-                  />
-                ) : (
-                  <span
-                    className="absolute inset-0 grid place-items-center leading-none opacity-15"
-                    style={{ fontSize: "var(--text-display)" }}
-                    aria-hidden
-                  >
-                    {String(n.issue).padStart(2, "0")}
-                  </span>
-                )}
-              </div>
-              <p
-                className="mt-3 mb-0"
-                style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
-              >
-                Issue {String(n.issue).padStart(2, "0")} &middot; {n.dateLabel}
-              </p>
-              {/* 2026-12-07: "tighten the leading used in the article
-                  title" — it wrapped to two lines at the browser's default
-                  1.5. */}
-              <h2
-                className="mt-1 mb-0 font-normal tracking-tight"
-                style={{ fontSize: "var(--text-heading)", lineHeight: 1.05 }}
-              >
-                {n.title}
-              </h2>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mx-auto w-full max-w-(--maxw) px-(--gutter)">
+        <ul className="mt-[7vh] grid list-none grid-cols-1 gap-x-(--gutter) gap-y-[6vh] p-0 md:grid-cols-3">
+          {items.map((n) => (
+            <li key={n.slug}>
+              <Link href={`/newsletter/${n.slug}`} className="group block no-underline">
+                {/* THE BOX IS THE STORY. Noah draws one illustration per issue
+                    and it stands in the keyline frame; until there is one, the
+                    issue number stands in its place, which is the whole reason
+                    the number is data and not part of a picture. */}
+                <div className="relative aspect-[4/3] overflow-hidden border border-current transition-transform duration-(--dur-fast) ease-(--ease-out-expo) group-hover:-translate-y-1">
+                  {n.illustration ? (
+                    <Image
+                      src={n.illustration}
+                      alt=""
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      /* 2026-12-08, Noah: "The drawing used on the site is
+                         coming out strange. On light mode, make this have a
+                         white background. On dark mode, inverse it."
+                         His pencil drawing was authored white-on-black, and
+                         it was being shown as drawn in BOTH themes — a black
+                         box on a white page. The asset is now the light form
+                         (black on white, built by
+                         tools/newsletter-assets/build_issue01_assets.py) and
+                         the site's own utility turns it back over for dark
+                         mode, which is one file instead of two. */
+                      className="object-cover invert-on-dark"
+                    />
+                  ) : (
+                    <span
+                      className="absolute inset-0 grid place-items-center leading-none opacity-15"
+                      style={{ fontSize: "var(--text-display)" }}
+                      aria-hidden
+                    >
+                      {String(n.issue).padStart(2, "0")}
+                    </span>
+                  )}
+                </div>
+                <p
+                  className="mt-3 mb-0"
+                  style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
+                >
+                  Issue {String(n.issue).padStart(2, "0")} &middot; {n.dateLabel}
+                </p>
+                {/* 2026-12-07: "tighten the leading used in the article
+                    title" — it wrapped to two lines at the browser's default
+                    1.5. */}
+                <h2
+                  className="mt-1 mb-0 font-normal tracking-tight"
+                  style={{ fontSize: "var(--text-heading)", lineHeight: 1.05 }}
+                >
+                  {n.title}
+                </h2>
+              </Link>
+            </li>
+          ))}
+        </ul>
 
-      {/* THE ENVELOPE COMES BACK (2026-12-07). Noah: "I would like the
-          spinning envelope to return to this page, just underneath the
-          oldest story. This will be between the oldest story and the
-          footer."
+        {/* THE ENVELOPE COMES BACK (2026-12-07). Noah: "I would like the
+            spinning envelope to return to this page, just underneath the
+            oldest story. This will be between the oldest story and the
+            footer."
 
-          It is the about page's envelope — the same component, the same
-          artwork, the same backwards spin — rather than a second one that
-          merely looks like it. No clay arrows aimed at it: "I DO NOT want
-          the arrows pointing to the letter." The line above it is the
-          masthead's own band, which is what "formatted the same way as
-          'irregular updates from an irregular designer'" asks for. */}
-      {/* The card sizes itself in artboard units, so the section has to
-          declare one. Twice the size on a phone, which is what the about
-          page does with the same card and for the same reason — a 26%-wide
-          envelope on a 390px screen is a stamp. */}
-      <section
-        className="nl-u mt-[12vh] w-full"
-        style={{ containerType: "inline-size" }}
-        aria-label="Subscribe"
-      >
-        <TaglineBand arrows={false} ruleBelow={false}>
-          Subscribe to the newsletter
-        </TaglineBand>
-        <a
-          href={SUBSCRIBE_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="mx-auto mt-[4cqw] block w-fit no-underline"
+            It is the about page's envelope — the same component, the same
+            artwork, the same backwards spin — rather than a second one that
+            merely looks like it. No clay arrows aimed at it: "I DO NOT want
+            the arrows pointing to the letter." The line above it is the
+            masthead's own band, which is what "formatted the same way as
+            'irregular updates from an irregular designer'" asks for. */}
+        {/* The card sizes itself in artboard units, so the section has to
+            declare one. Twice the size on a phone, which is what the about
+            page does with the same card and for the same reason — a 26%-wide
+            envelope on a 390px screen is a stamp. */}
+        <section
+          className="nl-u mt-[12vh] w-full"
+          style={{ containerType: "inline-size" }}
+          aria-label="Subscribe"
         >
-          <DraggableSpinCard
-            frontSrc="/assets/about/envelope-front.webp"
-            backSrc="/assets/about/envelope-back.webp"
-            rotationSpeedDegPerSec={-75}
-            widthUnits={504}
-            alt="Subscribe to Cousineau's Irregular"
-            invertOnDark
-            edge={false}
-          />
-        </a>
-      </section>
-
+          <TaglineBand arrows={false} ruleBelow={false}>
+            Subscribe to the newsletter
+          </TaglineBand>
+          <a
+            href={SUBSCRIBE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="mx-auto mt-[4cqw] block w-fit no-underline"
+          >
+            <DraggableSpinCard
+              frontSrc="/assets/about/envelope-front.webp"
+              backSrc="/assets/about/envelope-back.webp"
+              rotationSpeedDegPerSec={-75}
+              widthUnits={504}
+              alt="Subscribe to Cousineau's Irregular"
+              invertOnDark
+              edge={false}
+            />
+          </a>
+          </section>
+      </div>
     </main>
   );
 }

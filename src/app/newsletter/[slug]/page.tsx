@@ -268,75 +268,80 @@ export default async function NewsletterIssuePage(props: Props) {
 
   return (
     <main
-      className={`${bodyFace.variable} ${headingFace.variable} mx-auto w-full max-w-(--maxw) px-(--gutter) pt-[14vh] pb-[12vh]`}
+      className={`${bodyFace.variable} ${headingFace.variable} w-full pt-[14vh] pb-[12vh]`}
     >
+      {/* Full-width main, so the masthead's rules can reach the screen edge
+          on desktop; the issue itself keeps the page's measure below. */}
       <NewsletterMasthead />
 
-      {/* THE ISSUE, ON ITS OWN SHEET. The email's ground is white and its
-          text is a warm near-black, and both stay that way here whatever the
-          site's theme is doing around them — "it needs to look identical".
-          The sheet is what makes that read as a choice rather than as a page
-          that forgot to switch. */}
-      <article
-        style={{
-          background: PAPER,
-          maxWidth: FRAME_PX,
-          margin: "7vh auto 0",
-          padding: `40px ${SIDE_PAD_PX}px`,
-        }}
-      >
-        {/* "Issue 01 / November 30th 2026", centred between two blue stars,
-            exactly as the email opens. */}
-        <div
+      <div className="mx-auto w-full max-w-(--maxw) px-(--gutter)">
+
+        {/* THE ISSUE, ON ITS OWN SHEET. The email's ground is white and its
+            text is a warm near-black, and both stay that way here whatever the
+            site's theme is doing around them — "it needs to look identical".
+            The sheet is what makes that read as a choice rather than as a page
+            that forgot to switch. */}
+        <article
           style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 24,
-            paddingBottom: 8,
+            background: PAPER,
+            maxWidth: FRAME_PX,
+            margin: "7vh auto 0",
+            padding: `40px ${SIDE_PAD_PX}px`,
           }}
         >
-          <Image src="/assets/newsletter/star-blue-6.png" alt="" width={400} height={425} style={{ width: 22, height: "auto" }} />
-          <p
+          {/* "Issue 01 / November 30th 2026", centred between two blue stars,
+              exactly as the email opens. */}
+          <div
             style={{
-              fontFamily: "var(--nl-body), Georgia, serif",
-              fontSize: 16,
-              lineHeight: 1.5,
-              color: INK,
-              margin: 0,
-              textAlign: "center",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 24,
+              paddingBottom: 8,
             }}
           >
-            Issue {String(issue.issue).padStart(2, "0")}
-            <br />
-            <span style={{ fontSize: 12 }}>{issue.dateLabel}</span>
-          </p>
-          <Image src="/assets/newsletter/star-blue-5.png" alt="" width={400} height={428} style={{ width: 22, height: "auto" }} />
+            <Image src="/assets/newsletter/star-blue-6.png" alt="" width={400} height={425} style={{ width: 22, height: "auto" }} />
+            <p
+              style={{
+                fontFamily: "var(--nl-body), Georgia, serif",
+                fontSize: 16,
+                lineHeight: 1.5,
+                color: INK,
+                margin: 0,
+                textAlign: "center",
+              }}
+            >
+              Issue {String(issue.issue).padStart(2, "0")}
+              <br />
+              <span style={{ fontSize: 12 }}>{issue.dateLabel}</span>
+            </p>
+            <Image src="/assets/newsletter/star-blue-5.png" alt="" width={400} height={428} style={{ width: 22, height: "auto" }} />
+          </div>
+
+          {issue.blocks.map((b, i) => (
+            <Block key={i} block={b} />
+          ))}
+        </article>
+
+        {/* 2026-12-07: "update the typeface to regular akzidenz grotesk, make
+            it slightly larger, all lower case, and replace the arrow glyph
+            with a yellow arrow clay pointing to the left." */}
+        <div style={{ marginTop: "6vh", textAlign: "center" }}>
+          <Link
+            href="/newsletter"
+            className="inline-flex items-center gap-3 no-underline"
+            style={{ fontFamily: "var(--font-sans)", fontSize: "var(--text-body)" }}
+          >
+            <Image
+              src="/assets/newsletter/arrow-yellow-left.png"
+              alt=""
+              width={360}
+              height={257}
+              style={{ width: "2.4em", height: "auto" }}
+            />
+            <span className="underline underline-offset-4">all issues</span>
+          </Link>
         </div>
-
-        {issue.blocks.map((b, i) => (
-          <Block key={i} block={b} />
-        ))}
-      </article>
-
-      {/* 2026-12-07: "update the typeface to regular akzidenz grotesk, make
-          it slightly larger, all lower case, and replace the arrow glyph
-          with a yellow arrow clay pointing to the left." */}
-      <div style={{ marginTop: "6vh", textAlign: "center" }}>
-        <Link
-          href="/newsletter"
-          className="inline-flex items-center gap-3 no-underline"
-          style={{ fontFamily: "var(--font-sans)", fontSize: "var(--text-body)" }}
-        >
-          <Image
-            src="/assets/newsletter/arrow-yellow-left.png"
-            alt=""
-            width={360}
-            height={257}
-            style={{ width: "2.4em", height: "auto" }}
-          />
-          <span className="underline underline-offset-4">all issues</span>
-        </Link>
       </div>
     </main>
   );

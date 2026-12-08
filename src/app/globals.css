@@ -1125,6 +1125,87 @@ body {
 }
 
 /*
+  THE MASTHEAD'S MEASURE, AND WHY IT IS TWO LAYOUTS.
+
+  2026-12-08, Noah: "On desktop, let's try making the 'cousineau's irregular'
+  graphic 90% of the width of the page. Extend the rules around the
+  'irregular updates from an irregular designer' type to extend all the way
+  across the screen. Shrink the type down just slightly and scale the arrows
+  alongside as well. ... Do not do any of this for mobile."
+
+  So from the md breakpoint up the masthead leaves the page's measure
+  entirely: the lockup takes 90% of the window and the tagline's rules run
+  edge to edge. Below it, everything is exactly as it was — which is why
+  every number here is stated twice rather than derived, and why the mobile
+  values are the literal constants that used to live in the components.
+
+  FULL BLEED WITHOUT 100vw. The masthead is a child of a full-width <main>
+  and widens with percentages, so it never reaches past the document. 100vw
+  includes the scrollbar and would have hung the rules a scrollbar's width
+  over the right edge on every desktop that shows one.
+
+  WHY THE TAGLINE'S NUMBERS SHRANK. They are cqw of the band's own box, and
+  that box went from the page measure (about 1258px on a 1512 window) to the
+  whole window. Left alone, "slightly smaller" type would have come out a
+  fifth LARGER. 2.45cqw lands at 37px against today's 41.5 — about a tenth
+  down, which is what "just slightly" asks for — and the band's height and
+  both arrows keep their old ratios to the type (2.758, 2.364 and 1.788), so
+  they shrink with it rather than being re-judged. The rule keeps its
+  CURRENT weight rather than its current percentage, 0.22cqw against 0.26,
+  because a wider box would otherwise have thickened a line Noah has already
+  had to ask me to get right once.
+
+  The arrows move out to sit on the lockup's own edges (5%), so the rules
+  run past them to the screen edge and the arrows still line up with the
+  wordmark above.
+*/
+.nl-masthead-inner {
+  width: 100%;
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.nl-lockup {
+  container-type: inline-size;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.nl-band {
+  container-type: inline-size;
+  width: 100%;
+  --nl-band-h: 9.1cqw;
+  --nl-band-fs: 3.3cqw;
+  --nl-band-rule: max(1.5px, 0.26cqw);
+  --nl-band-inset: 14cqw;
+  --nl-arrow-l-w: 7.8cqw;
+  --nl-arrow-l-x: 2.6cqw;
+  --nl-arrow-r-w: 5.9cqw;
+  --nl-arrow-r-x: 5.3cqw;
+}
+
+@media (min-width: 768px) {
+  .nl-masthead-inner {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .nl-lockup {
+    width: 90%;
+  }
+  .nl-band {
+    --nl-band-h: 6.76cqw;
+    --nl-band-fs: 2.45cqw;
+    --nl-band-rule: max(1.5px, 0.22cqw);
+    --nl-band-inset: 12cqw;
+    --nl-arrow-l-w: 5.79cqw;
+    --nl-arrow-l-x: 5cqw;
+    --nl-arrow-r-w: 4.38cqw;
+    --nl-arrow-r-x: 5cqw;
+  }
+}
+
+/*
   THE NEWSLETTER ISSUE, AND WHAT IT DOES IN THE DARK.
 
   The email's own palette, read out of the HTML beehiiv sent: #374151 text

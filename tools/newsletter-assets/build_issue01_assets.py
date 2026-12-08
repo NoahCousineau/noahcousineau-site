@@ -35,6 +35,7 @@ with a palette that reserves one slot for it.
 """
 import os
 import numpy as np
+import cv2
 from PIL import Image, ImageSequence
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -45,24 +46,87 @@ ILLU_OUT = f'{DIR}/illustration.v2.png'
 WORM_SRC = f'{DIR}/Worm_Gif.gif'
 WORM_OUT = f'{DIR}/Worm_Gif-dark.gif'
 
-RED_MARGIN = 20   # r must beat g and b by this to count as the worm
+RED_MARGIN = 20      # r must beat g and b by this to count as the worm
+BG_LEVEL = 2         # a block mean under this is just the drawing's ground
+PLATEAU_STD = 40     # under this, an 8x8 block has been flattened by JPEG
+DILATE = 3           # put back the stroke edge the cleared blocks took
+GAMMA = 0.7          # ...and the weight
 
 
 def build_illustration():
+    """Invert the drawing for light mode, and repair the JPEG damage first.
+
+    2026-12-08, second report: "On light mode it should just look like a
+    normal pencil drawing on white paper. Right now there's all these
+    strange tiny squares around the drawing."
+
+    They are in the source, and inverting is what made them visible rather
+    than what created them. The file is a dithered pencil drawing that has
+    been through JPEG, and JPEG handles a dithered image badly: every stroke
+    is ringed with 8x8 blocks that have been flattened to a plateau — some
+    mid-grey, some solid white. Against the drawing's black ground they are
+    a shade off black and read as nothing. On white paper they are grey and
+    black squares scattered around every line.
+
+    That the grid is real and not imagination: mean |d/dx| across column
+    8k-1 is 22.75 against 8.83 everywhere else, a ratio of 2.58.
+
+    HOW THE DAMAGE IS TOLD FROM THE DRAWING. Not by brightness — a flattened
+    block can be as bright as a stroke, which is why levels and a hard
+    threshold both leave the white squares untouched (measured: every
+    threshold from 40 to 170 leaves them). Not by local variance either; the
+    blocks sit hard against the strokes so any window straddles both. What
+    separates them is that a block of real drawing is GRAIN and a damaged
+    block is a PLATEAU, so the test is the block's own standard deviation:
+    under 40 and not empty means the detail in it has been flattened away.
+    That is 0.7% of blocks dim and 6.6% bright, and mapping them shows them
+    lying in a halo along the strokes, never out in open paper and never
+    forming part of the drawing. They are set back to the ground.
+
+    REJECTED, each on the picture rather than on principle:
+    - Levels / black-point lift: leaves every white square (they are bright).
+    - Hard threshold: same, and it breaks the dither into confetti.
+    - Per-block plateau subtraction: removes the squares and the drawing
+      with them — the stroke's weight IS carried by that plateau, and the
+      result was a faint ghost.
+    - Bimodality (a grain block holds both near-black and near-white): only
+      14% of non-background blocks qualify, so it discards the drawing.
+
+    Clearing the blocks alone thins the drawing, because some of them sit on
+    a stroke's edge and take a sliver of it with them. A 3px dilate and a
+    0.7 gamma put the weight back; at the size the card actually renders
+    (about 390px from 922) that lands on 19.3% ink against the original's
+    24.0%, with the squares gone and the paper 81% pure white.
+
+    The source stays untouched: this reads illustration.png and writes only
+    .v2. An earlier version wrote over its input, and the second run read
+    back its own output and inverted the drawing to black again.
+    """
     im = Image.open(ILLU_SRC).convert('RGB')
     a = np.array(im).astype(int)
     assert (a.max(axis=2) - a.min(axis=2)).mean() < 3, 'not greyscale — inverting would shift hue'
-    out = Image.fromarray((255 - a).astype(np.uint8))
+    g = np.array(im.convert('L')).astype(np.float32)
+    H, W = g.shape
+    bh, bw = H // 8, W // 8
+
+    blk = g[:bh * 8, :bw * 8].reshape(bh, 8, bw, 8).transpose(0, 2, 1, 3).reshape(bh, bw, 64)
+    flat = (blk.mean(axis=2) >= BG_LEVEL) & (blk.std(axis=2) < PLATEAU_STD)
+    damaged = np.zeros((H, W), bool)
+    damaged[:bh * 8, :bw * 8] = np.kron(flat, np.ones((8, 8), bool))
+
+    v = g.copy()
+    v[damaged] = 0
+    v = cv2.dilate(v, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (DILATE, DILATE)))
+    v = 255.0 * np.power(np.clip(v, 0, 255) / 255.0, GAMMA)
+
+    light = (255 - np.clip(v, 0, 255)).astype(np.uint8)
+    out = Image.fromarray(light).convert('RGB')
     out.save(ILLU_OUT, optimize=True)
-    # NOTE: illustration.png is Noah's own artwork and this script never
-    # writes to it. An earlier version did, to keep the old URL current, and
-    # the second run read back its own output and inverted the drawing to
-    # black again — the script has to be re-runnable, so the source stays
-    # the source and only .v2 is generated.
-    L = np.array(out.convert('L'))
-    print(f'illustration.v2.png  {out.size[0]}x{out.size[1]}  '
-          f'{os.path.getsize(ILLU_OUT)/1e3:.0f}KB  '
-          f'border luminance now {L[0].mean():.0f} (was 0)')
+    pure = 100 * (light >= 250).mean()
+    dirt = 100 * ((light < 245) & (light > 140)).mean()
+    assert dirt < 2.0, f'{dirt:.2f}% of the sheet is still grey — the squares are back'
+    print(f'illustration.v2.png  {W}x{H}  {os.path.getsize(ILLU_OUT)/1e3:.0f}KB  '
+          f'{flat.sum()} damaged blocks cleared  paper {pure:.0f}% pure  grey {dirt:.2f}%')
 
 
 def build_worm():
