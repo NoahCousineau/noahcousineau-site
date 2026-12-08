@@ -1,0 +1,156 @@
+{
+  "_note": "One entry per issue. Hand-kept for now. `width` on an image is 'rule' for the full-measure dividers and the sign-off worm, and 'column' for a picture that is part of the writing. The files are local copies of what beehiiv holds, with the white surround flooded out so nothing sits on a white slab in dark mode.",
+  "issues": [
+    {
+      "slug": "welcome-to-the-irregular",
+      "issue": 1,
+      "date": "2026-11-30",
+      "dateLabel": "November 30th 2026",
+      "title": "Welcome to Cousineau’s Irregular",
+      "blurb": "The first of many newsletters about my design career.",
+      "topics": [
+        "Thoreau",
+        "freelance",
+        "branding",
+        "Liberty Biberty",
+        "mascots"
+      ],
+      "illustration": "/assets/newsletter/issues/01/illustration.png",
+      "thumbnail": "/assets/newsletter/issues/01/2026_Newsleter_Thumbnail-02.png",
+      "beehiivId": "post_02de5c1b-c5aa-4bd0-825c-5bb8e7ab15ea",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Welcome To The Irregular"
+        },
+        {
+          "type": "para",
+          "text": "Welcome to the first edition of Cousineau’s Irregular, a newsletter chronicling my ventures into a new stage of my career as an independent designer. In this newsletter, I’ll be providing updates and exciting news about my new freelance design career, as well as opinions on design and branding work. Right now I find myself in a very dynamic but exciting stage of my career and I’m thrilled to be sharing it with my fans, contacts, and clients. Welcome to Cousineau’s Irregular, where an irregular design career is all I can promise."
+        },
+        {
+          "type": "image",
+          "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-03.png",
+          "caption": "",
+          "width": "rule",
+          "darkSrc": "/assets/newsletter/issues/01/2026_Newsleter_Rules-03-dark.png"
+        },
+        {
+          "type": "heading",
+          "text": "Thoreau Slaps Me With A Lesson"
+        },
+        {
+          "type": "para",
+          "text": "In high school English class, I think in Sophomore year, we focused on reading early American literature. Think Jonathan Edwards, Emily Dickinson, Edgar Allan Poe, you know, the fun guys. One writer who I thought was a bit more interesting and felt more relevant than the rest was Henry David Thoreau. I was particularly interested in his resistance to comforts in life and the concept that difficulty results in a more fruitful and meaningful life. He also indulged in ideas of not staying still and the benefits that resulted from a dynamic and never fully stable life. I remember seeing Thoreau’s point, but not fully embracing it. In such fast moving times, stability and comfort feel more important than ever."
+        },
+        {
+          "type": "para",
+          "text": "When I got laid off, Thoreau suddenly made a lot of sense."
+        },
+        {
+          "type": "para",
+          "text": "As many of my close followers know, or for those who saw my reel on Instagram and TikTok, I was laid off from my studio Graphic Design job in late October. Strangely, I felt somewhat liberated by the news. While my job certainly provided stability, that very stability was constricting ambitions that I actually wanted to achieve. Now that I lost my designer job, I could finally shift into being an independent designer."
+        },
+        {
+          "type": "para",
+          "text": "I’ve had experience with freelance design before and I always found it to be a more empowering venture. I’ve had the opportunity to create work like the SoCal Earth visual identity and contribute design work to Corita Art Center, and work with many other clients. I found myself enjoying the independence of independent graphic design and how quickly you can learn when making the work and finding more work are completely up to you. There’s also a stronger connection to the work as the work is much more connected to you rather than a larger studio. Most of all, independent design work is very Thoreauvian. It inherently requires you to take on a lot of work, learn very fast, and find more work all at the same time. It’s not easy and is inherently unstable, but that’s why it’s so great."
+        },
+        {
+          "type": "para",
+          "text": "So I write to you in a wonderfully uncomfortable stage of my career. I find myself open to design opportunities that I never would have imagined and learning lessons that I never could have in a stable environment. I don’t think you’ll find me in a cabin by Walden Pond though, I still need electricity for my laptop."
+        },
+        {
+          "type": "embed",
+          "kind": "tiktok",
+          "url": "https://www.tiktok.com/@cousineau_design/video/7711790863713619231",
+          "title": "Cousineau Design on TikTok"
+        },
+        {
+          "type": "image",
+          "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-04.png",
+          "caption": "",
+          "width": "rule",
+          "darkSrc": "/assets/newsletter/issues/01/2026_Newsleter_Rules-04-dark.png"
+        },
+        {
+          "type": "heading",
+          "text": "Opinion: Liberty Biberty Has Destroyed Me"
+        },
+        {
+          "type": "para",
+          "text": "Liberty Fucking Biberty."
+        },
+        {
+          "type": "para",
+          "text": "While Mr. Biberty isn’t a piece of graphic design work, he’s certainly an interesting branding tool and a very curious reflection of American’s connection to brands."
+        },
+        {
+          "type": "para",
+          "text": "For those under a rock, Liberty Biberty is a new brand mascot from Liberty Mutual. Since all insurance companies sell practically the same product, their brands and marketing have to rely on something additional to sell their insurance plans. Because of this, insurance brands are flooded with mascots and goofy characters that nobody really likes, but we just kinda deal with. These brands claw for our attention with odd commercials that end up just being frustrating and don’t accomplish much… kinda like insurance."
+        },
+        {
+          "type": "para",
+          "text": "But in comes Liberty Fucking Biberty."
+        },
+        {
+          "type": "embed",
+          "kind": "youtube",
+          "url": "https://www.youtube.com/watch?v=c5X7YYZmhS4",
+          "title": "Tell Everyone | Liberty Biberty | Liberty Mutual Insurance Commercial"
+        },
+        {
+          "type": "para",
+          "text": "Liberty Mutual has always had strange ads that attempt to be funny, but land flat and result in just being irritating. Their slogan at the end of ads is literally just “Liberty Liberty Liberty Liberty”. I believe Liberty Mutual saw that people were irritated with their ads and decided to fully lean into it with the addition of Libery Biberty."
+        },
+        {
+          "type": "para",
+          "text": "Mr. Biberty is the most vapid a brand mascot can be. He’s a yellow ball of fuzz who’s only function is to explain the benefits of Liberty Mutual, get into a goofy situation, and sometimes make a funny noise. It’s a brand mascot boiled down to its most elemental form. The reason he has destroyed me is because I don’t know if his existence is a brilliant marketing move or a horrific reflection of contemporary American life."
+        },
+        {
+          "type": "para",
+          "text": "It’s easy to see why Liberty Biberty is a brilliant mascot after some reflection. His existence is so absurd and his antics so irritating that it’s impossible not to talk about him. My family, my friends, and my TikTok feed have all had something to say about him, usually negative things to say. Yet, I feel that this is exactly the point. Liberty Mutual wants you to be annoyed so we all talk about their mascot which brings brand awareness to everyone. I can’t deny that I’ve been more aware of Liberty Mutual more since they took the annoying angle, and especially after Mr. Biberty was introduced."
+        },
+        {
+          "type": "para",
+          "text": "But what does it mean if brands have to rely on irritation to stay relevant? I might be looking too far into this, but there’s a darker subtextual message behind Liberty Biberty than just being an annoying brand character. A brand that shoves annoyance so proudly in our face reminds us of our powerlessness against large corporations and their influence on our lives. Liberty Mutual’s ads almost feel mocking, as if to say “We’re going to annoy you, everyone is going to talk about this, and there’s nothing you can do about it. Don’t forget to buy insurance.” We already can’t escape ads for a moment and now we feel practically mocked by this little yellow bastard. We find ourselves in a sorry state of branding if annoyance and now alienation are seen as healthy and productive ways to engage with consumers. This effectiveness of irritation has left me perplexed, confused, and frustrated."
+        },
+        {
+          "type": "para",
+          "text": "Am I looking too far into this? Probably. And I do have to give Liberty Mutual credit for not making some AI junk and making a real puppet for the commercials. Still, Liberty Biberty is an interesting case study of the state of branding in the US and the desperate battle for consumer attention. I can’t help but feel that there’s better ways for a brand to actually connect with consumers through true relatable human experiences and emotions, like joy, humor, awe, and an appreciation of beauty. I’m fighting for human-centered branding, not for whatever Liberty Mutual is doing. For now though. It’s a Biberty world, and we’re just living in it."
+        },
+        {
+          "type": "image",
+          "src": "/assets/newsletter/issues/01/1iixx9dsq4wh1.png",
+          "caption": "An Anti Liberty Biberty poster, found on r/Cleveland.",
+          "width": "column"
+        },
+        {
+          "type": "image",
+          "src": "/assets/newsletter/issues/01/images-1.png",
+          "caption": "AI meme showing Liberty Biberty being deepfried for Thanksgiving, from @OldRowOfficial on Instagram.",
+          "width": "column"
+        },
+        {
+          "type": "image",
+          "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-05.png",
+          "caption": "",
+          "width": "rule",
+          "darkSrc": "/assets/newsletter/issues/01/2026_Newsleter_Rules-05-dark.png"
+        },
+        {
+          "type": "heading",
+          "text": "Want to work together? Need a friend? Email me!",
+          "face": "serif"
+        },
+        {
+          "type": "email"
+        },
+        {
+          "type": "image",
+          "src": "/assets/newsletter/issues/01/Worm_Gif.gif",
+          "caption": "",
+          "width": "rule"
+        }
+      ]
+    }
+  ]
+}

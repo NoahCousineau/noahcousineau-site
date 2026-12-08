@@ -73,7 +73,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title: issue.title,
     description: issue.blurb,
     alternates: { canonical: `/newsletter/${issue.slug}` },
-    robots: { index: false, follow: false },
   };
 }
 

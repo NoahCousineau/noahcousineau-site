@@ -6,10 +6,6 @@ export const metadata: Metadata = {
   title: "Newsletter",
   description: "Cousineau's Irregular, read on the site.",
   alternates: { canonical: "/newsletter" },
-  /* NOT PUBLISHED YET. Noah, 2026-11-28: "I don't want this on the site
-     YET" — nothing links here, and this keeps it out of search results for
-     as long as that is true. Take it off when the page goes into the nav. */
-  robots: { index: false, follow: false },
 };
 
 export default function NewsletterPage() {

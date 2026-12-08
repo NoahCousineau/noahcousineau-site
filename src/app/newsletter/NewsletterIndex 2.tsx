@@ -1,0 +1,141 @@
+import Link from "next/link";
+import Image from "next/image";
+import NewsletterMasthead from "@/components/newsletter/NewsletterMasthead";
+import TaglineBand from "@/components/newsletter/TaglineBand";
+import DraggableSpinCard from "@/components/DraggableSpinCard";
+
+/** Where "subscribe" goes. beehiiv's own sign-up page for the publication —
+ *  the about page's envelope points at the publication's front door, and
+ *  Noah asked for this one to go straight to the form: "I want the letter
+ *  animation to link to the email subscribe page with beehiiv." */
+const SUBSCRIBE_URL = "https://noahs-newsletter-4eac34.beehiiv.com/subscribe";
+
+export type IndexItem = {
+  slug: string;
+  issue: number;
+  dateLabel: string;
+  title: string;
+  illustration: string | null;
+};
+
+/*
+ * THE NEWSLETTER'S FRONT PAGE (2026-12-07, built to Noah's Figma).
+ *
+ * "Below that, stories are organized on a 3 column grid. We don't need a
+ * search bar yet nor do we need page numbers as I can't imagine I'll be
+ * writing TONS of stories and newsletters. The newsletters are organized
+ * chronologically so that the top left is the most recent. For now we only
+ * have one newsletter live, so we will only see one on the actual site."
+ *
+ * The search field that stood here is gone — it was built from his first
+ * brief, the design that followed has no room for one, and a field that
+ * filters one card is furniture pretending to be a tool. `haystack` stays in
+ * lib/newsletters for when there is an archive worth searching.
+ *
+ * "For the mobile version, everything is the same except that the 3 column
+ * grid becomes just one column." Nothing else changes, so nothing else is
+ * written twice.
+ */
+export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
+  return (
+    <main className="mx-auto w-full max-w-(--maxw) px-(--gutter) pt-[14vh] pb-[12vh]">
+      <NewsletterMasthead />
+
+      <ul className="mt-[7vh] grid list-none grid-cols-1 gap-x-(--gutter) gap-y-[6vh] p-0 md:grid-cols-3">
+        {items.map((n) => (
+          <li key={n.slug}>
+            <Link href={`/newsletter/${n.slug}`} className="group block no-underline">
+              {/* THE BOX IS THE STORY. Noah draws one illustration per issue
+                  and it stands in the keyline frame; until there is one, the
+                  issue number stands in its place, which is the whole reason
+                  the number is data and not part of a picture. */}
+              <div className="relative aspect-[4/3] overflow-hidden border border-current transition-transform duration-(--dur-fast) ease-(--ease-out-expo) group-hover:-translate-y-1">
+                {n.illustration ? (
+                  <Image
+                    src={n.illustration}
+                    alt=""
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    /* NOT inverted. Clearing the ground and inverting made
+                       a negative of it — the paper trapped inside the faces
+                       went black while the lines went white — which is the
+                       same fault Noah caught on the article's poster. It is
+                       a drawing on paper, so it keeps its paper: "If an
+                       image like this naturally has a white background, just
+                       keep it white." */
+                    className="object-cover"
+                  />
+                ) : (
+                  <span
+                    className="absolute inset-0 grid place-items-center leading-none opacity-15"
+                    style={{ fontSize: "var(--text-display)" }}
+                    aria-hidden
+                  >
+                    {String(n.issue).padStart(2, "0")}
+                  </span>
+                )}
+              </div>
+              <p
+                className="mt-3 mb-0"
+                style={{ fontSize: "var(--text-caption)", color: "var(--color-muted)" }}
+              >
+                Issue {String(n.issue).padStart(2, "0")} &middot; {n.dateLabel}
+              </p>
+              {/* 2026-12-07: "tighten the leading used in the article
+                  title" — it wrapped to two lines at the browser's default
+                  1.5. */}
+              <h2
+                className="mt-1 mb-0 font-normal tracking-tight"
+                style={{ fontSize: "var(--text-heading)", lineHeight: 1.05 }}
+              >
+                {n.title}
+              </h2>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {/* THE ENVELOPE COMES BACK (2026-12-07). Noah: "I would like the
+          spinning envelope to return to this page, just underneath the
+          oldest story. This will be between the oldest story and the
+          footer."
+
+          It is the about page's envelope — the same component, the same
+          artwork, the same backwards spin — rather than a second one that
+          merely looks like it. No clay arrows aimed at it: "I DO NOT want
+          the arrows pointing to the letter." The line above it is the
+          masthead's own band, which is what "formatted the same way as
+          'irregular updates from an irregular designer'" asks for. */}
+      {/* The card sizes itself in artboard units, so the section has to
+          declare one. Twice the size on a phone, which is what the about
+          page does with the same card and for the same reason — a 26%-wide
+          envelope on a 390px screen is a stamp. */}
+      <section
+        className="nl-u mt-[12vh] w-full"
+        style={{ containerType: "inline-size" }}
+        aria-label="Subscribe"
+      >
+        <TaglineBand arrows={false} ruleBelow={false}>
+          Subscribe to the newsletter
+        </TaglineBand>
+        <a
+          href={SUBSCRIBE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="mx-auto mt-[4cqw] block w-fit no-underline"
+        >
+          <DraggableSpinCard
+            frontSrc="/assets/about/envelope-front.webp"
+            backSrc="/assets/about/envelope-back.webp"
+            rotationSpeedDegPerSec={-75}
+            widthUnits={504}
+            alt="Subscribe to Cousineau's Irregular"
+            invertOnDark
+            edge={false}
+          />
+        </a>
+      </section>
+
+    </main>
+  );
+}
