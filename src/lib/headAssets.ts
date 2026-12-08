@@ -138,6 +138,37 @@ export const HEAD_DARK: HeadAsset = {
   },
 };
 
-export function headAsset(theme: Theme): HeadAsset {
+/* THE NEWSLETTER'S HEAD (2026-12-07).
+ *
+ * Noah: "Try to use this head for the newsletter header graphic. The reason
+ * I'm being particular is because this is the version that I use in the
+ * email ... This is the same head that is used, just with more neck
+ * showing. Make sure this still has the eye tracking function."
+ *
+ * Same photograph, his own cut-out, and it arrived with the eyes intact —
+ * so the sockets were cut into it here. Not by mapping the holes across
+ * from head-noneck (tried: the two crops disagree by enough that the holes
+ * landed on his eyelids) but by FINDING HIS EYES in the picture: the two
+ * dark blobs in the band where eyes live, excluding anything hair-sized.
+ * They came out at (467,915)-(554,944) and (747,903)-(826,930).
+ *
+ * `widthPct` keeps head-noneck's ratio of pupil art to hole — 11.85 against
+ * a 10.35% hole, so 1.145 — which is the margin that stops an extreme look
+ * exposing the edge of the socket. */
+export const HEAD_NEWSLETTER: HeadAsset = {
+  src: "/assets/newsletter/head-newsletter.png",
+  aspect: "1333/2000",
+  aspectVal: 1333 / 2000,
+  eyes: {
+    left: { x: 0.3830, y: 0.4647, widthPct: 7.47 },
+    right: { x: 0.5900, y: 0.4582, widthPct: 6.79 },
+    srcLeft: "/assets/about/eye-left.png",
+    srcRight: "/assets/about/eye-right.png",
+    backing: "#f3ddc9",
+  },
+};
+
+export function headAsset(theme: Theme | "newsletter"): HeadAsset {
+  if (theme === "newsletter") return HEAD_NEWSLETTER;
   return theme === "dark" ? HEAD_DARK : HEAD_LIGHT;
 }

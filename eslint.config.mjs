@@ -19,6 +19,12 @@ const eslintConfig = defineConfig([
     // at the root, so they don't catch a nested copy.
     ".claude/**",
     "**/.next/**",
+    /* The newsletter demo builds into a directory of its own so it cannot
+       clobber the ordinary one — see tools/newsletter-demo.mjs — and that
+       directory is generated bundles too. Without this the count went from
+       42 problems to 7,557, none of them from this project's code. */
+    ".next-newsletter/**",
+    "**/.next-newsletter/**",
   ]),
 ]);
 

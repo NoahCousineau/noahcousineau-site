@@ -251,10 +251,10 @@ export default function HeadWithEyes({
   priority?: boolean;
   alt?: string;
   /** Pin the head to one variant instead of following the theme. The
-   *  newsletter masthead does — 2026-12-07, Noah: "make sure that the head
-   *  icon matches the one I sent", and the one he sent is the plain
-   *  photograph, not the pair of sunglasses the dark theme puts on. */
-  variant?: "light" | "dark";
+   *  newsletter masthead passes "newsletter": that is his own cut-out, the
+   *  one the email uses, with more neck showing — and it does not follow
+   *  the theme, so it never puts on the dark head's sunglasses. */
+  variant?: "light" | "dark" | "newsletter";
 }) {
   const { theme } = useTheme();
   const head = headAsset(variant ?? theme);

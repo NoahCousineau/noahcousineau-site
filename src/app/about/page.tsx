@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { useRef } from "react";
 import { ArcText } from "@/components/ArcText";
 import RagdollHead from "@/components/about/RagdollHead";
 import ApproachOnScroll from "@/components/about/ApproachOnScroll";
@@ -18,13 +17,6 @@ import {
   HEADER_INSET_UNITS,
 } from "@/components/project/headerLayout";
 
-/* FLIP-CARD IMAGE WIDTHS (2026-11-09)
-   The card grows as it scrolls in: 6px -> 203px on a 390px phone, 24px ->
-   394px on a 1512px desktop, so the honest figures are 52vw and 26vw at the
-   peak. Rounded up slightly so the picture is never the thing that limits
-   sharpness. Before this it had no `sizes` at all, took `fill`'s 100vw
-   default, and fetched a 3840px file to paint 394 CSS pixels. */
-const CARD_SIZES = "(max-width: 767px) 55vw, 28vw";
 
 
 /*
@@ -149,29 +141,23 @@ const RESUME_CARD_CENTRE = { x: 960, y: 700 };
 /** The envelope's equivalent — the server-render fallback only, since the
  *  aim is measured from the DOM. Higher up its section than the résumé's,
  *  matching the smaller top padding. */
-const NEWSLETTER_CARD_CENTRE = { x: 960, y: 430 };
+
+
 /* x1.5 on 2026-08-25 — Noah: "on desktop, let's increase the size of the
  * clay arrows by 1.5x." Only `w` is given; each arrow's height follows from
  * its own aspect ratio inside ResumeArrows, so one number per arrow is the
  * whole change. */
 const RESUME_ARROW_SCALE = 1.5;
-/* TWO EACH, 2026-08-29. Noah: "let's distribute the arrows so only two point
- * at the resume and only two point at the envelope."
+/* TWO OF THEM, 2026-08-29. Noah: "let's distribute the arrows so only two
+ * point at the resume and only two point at the envelope."
  *
- * One a side rather than two on one side, so each object is flanked. The
- * lower-left and upper-right of the original four are kept for the résumé —
- * they are the pair Noah's own sketch put furthest from the card, and the
- * aim is measured from the DOM anyway (see targetRef), so a spot only has to
- * be a plausible place for an arrow to sit. */
+ * One a side, so the card is flanked. The envelope's pair went out with the
+ * newsletter section on 2026-12-07; these are the résumé's and they stay.
+ * The aim is measured from the DOM anyway (see targetRef), so a spot only
+ * has to be a plausible place for an arrow to sit. */
 const RESUME_ARROW_SPOTS: ResumeArrowSpot[] = [
   { x: 273, y: 560, w: 150 * RESUME_ARROW_SCALE },
   { x: 1600, y: 862, w: 147 * RESUME_ARROW_SCALE },
-];
-/* The newsletter section is shorter than the résumé's — 60 units of top
- * padding against 260 — so its pair sits higher up the section. */
-const NEWSLETTER_ARROW_SPOTS: ResumeArrowSpot[] = [
-  { x: 294, y: 300, w: 132 * RESUME_ARROW_SCALE },
-  { x: 1574, y: 560, w: 138 * RESUME_ARROW_SCALE },
 ];
 
 export default function About() {
@@ -192,7 +178,6 @@ export default function About() {
    * arrow pointing past its object. These wrappers give the aim a box a
    * reader would actually call "the résumé" and "the envelope". */
   const resumeCardRef = useRef<HTMLDivElement>(null);
-  const envelopeRef = useRef<HTMLDivElement>(null);
 
   return (
     <main
@@ -471,96 +456,17 @@ export default function About() {
         </ApproachOnScroll>
       </section>
 
-      {/* ================= NEWSLETTER ================= */}
-      {/* 2026-08-29, Noah: "Below the resume section, add a section that has
-          the text 'Subscribe to my newsletter'. It is treated the same exact
-          way the resume section is where there is arched text and a spinning
-          object."
+      {/* THE SUBSCRIBE SECTION IS GONE FROM THIS PAGE (2026-12-07). Noah:
+         "in the 'about' section of my site, I don't think we need the
+         'subscribe to my newsletter' arrows and link anymore. Let's remove
+         this on the about page only."
 
-          DELIBERATELY THE SAME COMPONENTS, not a copy of them: the same
-          ArcText, the same ApproachOnScroll, the same DraggableResumeCard.
-          "Treated the same exact way" is a instruction about the pair of
-          sections reading as siblings, and the cheapest way to guarantee that
-          is for them to be the same code with different content. What differs
-          is only what Noah named — the artwork, the direction of spin, and
-          that a pencil drawing has to invert in the dark.
-
-          No clay arrows here. They point at the résumé, and Noah's sketch put
-          them there specifically; two sets of arrows on one page would stop
-          either being an arrow pointing at something. */}
-      <section
-        className="relative w-full flex flex-col items-center"
-        style={{ padding: "calc(var(--u) * 60) calc(var(--u) * 120) calc(var(--u) * 340)", marginBottom: "calc(var(--u) * 200)" }}
-      >
-        {/* Its own pair, aimed at the envelope — outside ApproachOnScroll for
-            the same two reasons as the résumé's: that wrapper carries the
-            scroll zoom (which would grow the arrows with the card) and is not
-            full width (which would make every x-coordinate land short). */}
-        {!phone && (
-          <ResumeArrows
-            target={NEWSLETTER_CARD_CENTRE}
-            spots={NEWSLETTER_ARROW_SPOTS}
-            targetRef={envelopeRef}
-          />
-        )}
-        <ApproachOnScroll>
-          <div className="relative w-full flex flex-col items-center">
-            <a
-              /* The newsletter itself, not the Google Form that stood in for
-                 it (2026-11-10). "Cousineau's Irregular" now exists on
-                 beehiiv, and the footer's newsletter link points at this same
-                 address — keep the two in step if a custom domain is added. */
-              href="https://noahs-newsletter-4eac34.beehiiv.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="block no-underline"
-              style={
-                phone
-                  ? { width: "calc(var(--u) * 1800)", height: "calc(var(--u) * 566)" }
-                  : { width: "calc(var(--u) * 1050)", height: "calc(var(--u) * 330)" }
-              }
-            >
-              <ArcText
-                id="newsletter-arc"
-                text="Subscribe To My Newsletter"
-                width={1050}
-                height={330}
-                radius={630}
-                baselineY={20}
-                fontSize={69}
-                flip={true}
-                color="var(--color-ink)"
-              />
-            </a>
-
-            {/* THE ENVELOPE SPINS THE OTHER WAY. `rotationSpeedDegPerSec` is
-                the value the loop eases toward, so a negative target is the
-                whole change — "the same 3D effect, but will rotate in the
-                opposite way".
-
-                `edge` off because the paper-thickness slabs are two grey bars
-                sized for a sheet of card, and this is a line drawing on a
-                transparent ground with no edges for them to be. `invertOnDark`
-                on because it is pencil: 0.079 mean ink saturation on the
-                front, 0.121 on the back. */}
-            <div ref={envelopeRef}>
-              <DraggableResumeCard
-                frontSrc="/assets/about/envelope-front.webp"
-                backSrc="/assets/about/envelope-back.webp"
-                /* Flipped again 2026-08-30: "the envelope is still rotating
-                   the wrong direction, make it rotate the other way" — so back
-                   to negative, which is opposite the résumé's. Sized +20% on
-                   2026-08-29: 420 -> 504, 840 -> 1008. */
-                rotationSpeedDegPerSec={-75}
-                widthUnits={phone ? 1008 : 504}
-                alt="Subscribe to Noah Cousineau's newsletter"
-                invertOnDark
-                edge={false}
-              />
-            </div>
-          </div>
-        </ApproachOnScroll>
-      </section>
+         It was arched text over a spinning envelope with a pair of clay
+         arrows aimed at it, added 2026-08-29 when the site had nowhere of
+         its own to send a reader. /newsletter now carries the same envelope
+         — the same component, pointing at beehiiv's sign-up form — and the
+         footer's newsletter link goes there, so this was the second ask on
+         one page. Removed here only; the newsletter page keeps it. */}
 
       {/* CLOCK / CONTACT-PROMPT removed 2026-08-20 per Noah: "I want to
           remove the clock and the 'It's Time To Contact Noah' from the

@@ -35,17 +35,16 @@ const WORDMARK_ASPECT = "1622 / 476";
    cut-out and the site's copy does not. Measured off a render against his
    frame at the same width: his head's ink is 110px tall where mine came out
    140, so the box loses that 21%. */
-/* `top` lifted from -0.5 to -3.2 on 2026-12-07: "make sure that the head
-   icon ... doesn't touch the 'a' in 'irregular'". The chin was landing on
-   the shoulder of the a; this clears it without moving the head off the end
-   of the wordmark, which is the thing it has to stay attached to. */
-const HEAD = { right: 4.9, width: 13.4, top: -3.2, rotate: 15 };
+/* Re-measured for HIS head file (2026-12-07). head-noneck's ink filled its
+   whole canvas; his carries padding and a neck, so the face is only 57.6%
+   of the file's width and starts 21.6% down it. The box grows and lifts by
+   exactly those amounts, which keeps the visible head the size and the
+   place it already was — and keeps its chin off the "a" in "irregular". */
+const HEAD = { right: 0, width: 23.3, top: -10.8, rotate: 15 };
 /** The hand is drawn upright and turned a quarter turn to point at the word,
  *  so its box carries the UNROTATED width and is placed by its centre. */
 const HAND = { centreX: 25.45, centreY: 23.37, width: 9.5 };
 const TAGLINE = { gapAbove: 3.6 };
-const ARROW_L = { left: 2.6, width: 7.8 };
-const ARROW_R = { right: 5.3, width: 5.9 };
 
 /** Where the hand settles, and the swing it settles through.
  *
@@ -131,7 +130,7 @@ export default function NewsletterMasthead() {
             rotate: `${HEAD.rotate}deg`,
           }}
         >
-          <HeadWithEyes priority alt="" rotationRef={headRotation} variant="light" />
+          <HeadWithEyes priority alt="" rotationRef={headRotation} variant="newsletter" />
         </div>
 
         {/* The pointing hand, a quarter turn onto its side so it points at
