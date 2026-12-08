@@ -131,7 +131,7 @@ export default function NewsletterMasthead() {
                 alt="Cousineau's Irregular"
                 fill
                 priority
-                sizes="(max-width: 768px) 100vw, 90vw"
+                sizes="(max-width: 768px) 100vw, 70vw"
                 /* Black type on nothing, so on black it is nothing. The
                    site's own utility turns it white in dark mode — the same
                    one the pencil icons use. */

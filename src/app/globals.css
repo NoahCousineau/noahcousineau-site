@@ -1155,9 +1155,10 @@ body {
   because a wider box would otherwise have thickened a line Noah has already
   had to ask me to get right once.
 
-  The arrows move out to sit on the lockup's own edges (5%), so the rules
-  run past them to the screen edge and the arrows still line up with the
-  wordmark above.
+  The arrows sit 5% in from each end of the band, so the rules run past them
+  to the screen edge. That was the lockup's own edge while the lockup was
+  90% wide; at 70% they stay with the rules rather than following it inward,
+  which would have left a long bare line at each end.
 */
 .nl-masthead-inner {
   width: 100%;
@@ -1191,7 +1192,14 @@ body {
     padding-inline: 0;
   }
   .nl-lockup {
-    width: 90%;
+    /* 2026-12-08: 90% first, then "Let's the header on desktop 70% of the
+       width, but keep the lines shooting across." Only the lockup moved —
+       the band is a separate container and still runs the full width, and
+       the arrows stay where they are, framing the ends of the rules rather
+       than tracking a wordmark that is now well inside them. The head and
+       the hand are percentages OF THIS BOX, so they came down with it
+       without a number being touched. */
+    width: 70%;
   }
   .nl-band {
     --nl-band-h: 6.76cqw;
