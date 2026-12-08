@@ -83,7 +83,10 @@ function Block({ block }: { block: NewsletterBlock }) {
       return (
         <h2
           style={{
-            fontFamily: "var(--nl-heading), Helvetica, Arial, sans-serif",
+            fontFamily:
+              block.face === "serif"
+                ? "var(--nl-body), Georgia, serif"
+                : "var(--nl-heading), Helvetica, Arial, sans-serif",
             fontWeight: 700,
             fontSize: 24,
             lineHeight: 1.333,
@@ -212,15 +215,17 @@ function Block({ block }: { block: NewsletterBlock }) {
           </p>
         );
       }
-      /* TikTok's own player is portrait with a chrome bar; YouTube's is
-         16:9. Both are capped so neither runs wider than the measure. */
+      /* 325x578 is TikTok's OWN recommended size — asked of its oEmbed
+         endpoint rather than guessed. The box was 325x740, and the 162px of
+         nothing underneath is what Noah saw: "there's a large space below
+         the TikTok." YouTube's is 16:9. */
       const portrait = block.kind === "tiktok";
       return (
         <div
           style={{
             margin: "16px auto",
             maxWidth: portrait ? 325 : "100%",
-            aspectRatio: portrait ? "325 / 740" : "16 / 9",
+            aspectRatio: portrait ? "325 / 578" : "16 / 9",
           }}
         >
           <iframe
@@ -315,13 +320,23 @@ export default async function NewsletterIssuePage(props: Props) {
         ))}
       </article>
 
+      {/* 2026-12-07: "update the typeface to regular akzidenz grotesk, make
+          it slightly larger, all lower case, and replace the arrow glyph
+          with a yellow arrow clay pointing to the left." */}
       <div style={{ marginTop: "6vh", textAlign: "center" }}>
         <Link
           href="/newsletter"
-          className="uppercase tracking-widest underline underline-offset-4"
-          style={{ fontSize: "var(--text-caption)" }}
+          className="inline-flex items-center gap-3 no-underline"
+          style={{ fontFamily: "var(--font-sans)", fontSize: "var(--text-body)" }}
         >
-          ← All issues
+          <Image
+            src="/assets/newsletter/arrow-yellow-left.png"
+            alt=""
+            width={360}
+            height={257}
+            style={{ width: "2.4em", height: "auto" }}
+          />
+          <span className="underline underline-offset-4">all issues</span>
         </Link>
       </div>
     </main>

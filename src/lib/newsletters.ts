@@ -20,7 +20,13 @@
 import data from "@/content/newsletters.json";
 
 export type NewsletterBlock =
-  | { type: "heading"; text: string }
+  | {
+      type: "heading";
+      text: string;
+      /** The email sets most headings in Instrument Sans but overrides the
+       *  sign-off back to the body serif with a span. */
+      face?: "serif";
+    }
   | { type: "para"; text: string }
   /* `width`: a RULE is one of the full-measure dividers that separate the
      sections — 5000x320 of hairline with a star at each end — or the

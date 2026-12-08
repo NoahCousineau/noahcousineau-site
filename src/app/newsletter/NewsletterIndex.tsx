@@ -56,6 +56,13 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
                     alt=""
                     fill
                     sizes="(max-width: 768px) 100vw, 33vw"
+                    /* NOT inverted. Clearing the ground and inverting made
+                       a negative of it — the paper trapped inside the faces
+                       went black while the lines went white — which is the
+                       same fault Noah caught on the article's poster. It is
+                       a drawing on paper, so it keeps its paper: "If an
+                       image like this naturally has a white background, just
+                       keep it white." */
                     className="object-cover"
                   />
                 ) : (
@@ -74,9 +81,12 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
               >
                 Issue {String(n.issue).padStart(2, "0")} &middot; {n.dateLabel}
               </p>
+              {/* 2026-12-07: "tighten the leading used in the article
+                  title" — it wrapped to two lines at the browser's default
+                  1.5. */}
               <h2
                 className="mt-1 mb-0 font-normal tracking-tight"
-                style={{ fontSize: "var(--text-heading)" }}
+                style={{ fontSize: "var(--text-heading)", lineHeight: 1.05 }}
               >
                 {n.title}
               </h2>
@@ -105,7 +115,9 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
         style={{ containerType: "inline-size" }}
         aria-label="Subscribe"
       >
-        <TaglineBand arrows={false}>subscribe to my newsletter</TaglineBand>
+        <TaglineBand arrows={false} ruleBelow={false}>
+          Subscribe to the newsletter
+        </TaglineBand>
         <a
           href={SUBSCRIBE_URL}
           target="_blank"

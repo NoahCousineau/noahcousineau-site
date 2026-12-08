@@ -33,6 +33,7 @@ export default function TaglineBand({
   children,
   marginTop,
   arrows = true,
+  ruleBelow = true,
 }: {
   children: React.ReactNode;
   /** Gap above, in the same percentage-of-width units. */
@@ -40,6 +41,9 @@ export default function TaglineBand({
   /** The subscribe line is rules and type only — 2026-12-07, Noah: "I just
    *  want the rules and type, I don't want the arrows." */
   arrows?: boolean;
+  /** ...and one rule, not two: "remove the rule below 'subscribe to my
+   *  newsletter'". */
+  ruleBelow?: boolean;
 }) {
   return (
     <div
@@ -48,7 +52,7 @@ export default function TaglineBand({
         marginTop: marginTop ? `${marginTop}cqw` : undefined,
         height: `${BAND.height}cqw`,
         borderTop: `${RULE} solid currentColor`,
-        borderBottom: `${RULE} solid currentColor`,
+        borderBottom: ruleBelow ? `${RULE} solid currentColor` : undefined,
       }}
     >
       {arrows ? (

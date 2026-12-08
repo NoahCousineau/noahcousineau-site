@@ -149,7 +149,12 @@ const GROUPS: Group[] = [
           /* "Cousineau's Irregular", the publication's own canonical URL —
              it has no custom domain yet, so this is the address beehiiv
              reports for it. Swap it here if one is added later. */
-          { label: "newsletter", href: "https://noahs-newsletter-4eac34.beehiiv.com/" },
+          /* 2026-12-07: "Please make the 'newsletter' link on the site
+             footer lead to the newsletter homepage." It pointed at beehiiv
+             while the site had nowhere of its own to send anyone; it has
+             now. The envelope on /newsletter is what points at beehiiv, and
+             it points at the sign-up form rather than the front door. */
+          { label: "newsletter", href: "/newsletter" },
         ],
       },
     ],

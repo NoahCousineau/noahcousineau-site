@@ -17,6 +17,16 @@ await page.waitForFunction(() => {
 if (process.env.THEME === "dark") {
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
 }
+await page.waitForTimeout(1200);
+/* WALK IT FIRST. next/image lazy-loads and iframes load on demand, so a
+   fullPage shot of a page nobody has scrolled catches empty boxes and reads
+   as a bug that is not there. */
+const pageH = await page.evaluate(() => document.body.scrollHeight);
+for (let y = 0; y < pageH; y += 600) {
+  await page.evaluate((v) => window.scrollTo(0, v), y);
+  await page.waitForTimeout(160);
+}
+await page.evaluate(() => window.scrollTo(0, 0));
 await page.waitForTimeout(2500);
 await page.screenshot({ path: process.env.OUT || "/tmp/full.png", fullPage: true });
 console.log("shot", process.env.OUT);

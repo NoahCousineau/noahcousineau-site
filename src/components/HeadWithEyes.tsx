@@ -245,13 +245,19 @@ export default function HeadWithEyes({
   rotationRef,
   priority = false,
   alt = "",
+  variant,
 }: {
   rotationRef?: React.RefObject<number>;
   priority?: boolean;
   alt?: string;
+  /** Pin the head to one variant instead of following the theme. The
+   *  newsletter masthead does — 2026-12-07, Noah: "make sure that the head
+   *  icon matches the one I sent", and the one he sent is the plain
+   *  photograph, not the pair of sunglasses the dark theme puts on. */
+  variant?: "light" | "dark";
 }) {
   const { theme } = useTheme();
-  const head = headAsset(theme);
+  const head = headAsset(variant ?? theme);
 
   return (
     <div className="relative w-full" style={{ aspectRatio: head.aspect }}>

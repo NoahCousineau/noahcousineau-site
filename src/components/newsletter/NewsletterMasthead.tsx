@@ -35,7 +35,11 @@ const WORDMARK_ASPECT = "1622 / 476";
    cut-out and the site's copy does not. Measured off a render against his
    frame at the same width: his head's ink is 110px tall where mine came out
    140, so the box loses that 21%. */
-const HEAD = { right: 4.9, width: 13.4, top: -0.5, rotate: 15 };
+/* `top` lifted from -0.5 to -3.2 on 2026-12-07: "make sure that the head
+   icon ... doesn't touch the 'a' in 'irregular'". The chin was landing on
+   the shoulder of the a; this clears it without moving the head off the end
+   of the wordmark, which is the thing it has to stay attached to. */
+const HEAD = { right: 4.9, width: 13.4, top: -3.2, rotate: 15 };
 /** The hand is drawn upright and turned a quarter turn to point at the word,
  *  so its box carries the UNROTATED width and is placed by its centre. */
 const HAND = { centreX: 25.45, centreY: 23.37, width: 9.5 };
@@ -127,7 +131,7 @@ export default function NewsletterMasthead() {
             rotate: `${HEAD.rotate}deg`,
           }}
         >
-          <HeadWithEyes priority alt="" rotationRef={headRotation} />
+          <HeadWithEyes priority alt="" rotationRef={headRotation} variant="light" />
         </div>
 
         {/* The pointing hand, a quarter turn onto its side so it points at

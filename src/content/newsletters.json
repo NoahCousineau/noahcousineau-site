@@ -15,7 +15,7 @@
         "Liberty Biberty",
         "mascots"
       ],
-      "illustration": null,
+      "illustration": "/assets/newsletter/issues/01/illustration.png",
       "thumbnail": "/assets/newsletter/issues/01/2026_Newsleter_Thumbnail-02.png",
       "beehiivId": "post_02de5c1b-c5aa-4bd0-825c-5bb8e7ab15ea",
       "blocks": [
@@ -138,7 +138,8 @@
         },
         {
           "type": "heading",
-          "text": "Want to work together? Need a friend? Email me!"
+          "text": "Want to work together? Need a friend? Email me!",
+          "face": "serif"
         },
         {
           "type": "email"
@@ -147,8 +148,7 @@
           "type": "image",
           "src": "/assets/newsletter/issues/01/Worm_Gif.gif",
           "caption": "",
-          "width": "rule",
-          "invertOnDark": true
+          "width": "rule"
         }
       ]
     }
