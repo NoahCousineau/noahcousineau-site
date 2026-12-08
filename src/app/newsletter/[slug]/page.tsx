@@ -130,14 +130,38 @@ function Block({ block }: { block: NewsletterBlock }) {
             textAlign: "center",
           }}
         >
-          <Image
-            src={block.src}
-            alt={block.caption ?? ""}
-            width={1400}
-            height={1000}
-            sizes={`${FRAME_PX - SIDE_PAD_PX * 2}px`}
-            style={{ width: "100%", height: "auto" }}
-          />
+          {block.darkSrc ? (
+            <>
+              <Image
+                src={block.src}
+                alt={block.caption ?? ""}
+                width={1400}
+                height={1000}
+                sizes={`${FRAME_PX - SIDE_PAD_PX * 2}px`}
+                className="nl-light-only"
+                style={{ width: "100%", height: "auto" }}
+              />
+              <Image
+                src={block.darkSrc}
+                alt=""
+                width={1400}
+                height={1000}
+                sizes={`${FRAME_PX - SIDE_PAD_PX * 2}px`}
+                className="nl-dark-only"
+                style={{ width: "100%", height: "auto" }}
+              />
+            </>
+          ) : (
+            <Image
+              src={block.src}
+              alt={block.caption ?? ""}
+              width={1400}
+              height={1000}
+              sizes={`${FRAME_PX - SIDE_PAD_PX * 2}px`}
+              className={block.invertOnDark ? "invert-on-dark" : undefined}
+              style={{ width: "100%", height: "auto" }}
+            />
+          )}
           {block.caption ? (
             <figcaption
               style={{

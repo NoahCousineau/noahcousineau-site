@@ -102,7 +102,10 @@ export default function NewsletterMasthead() {
           fill
           priority
           sizes="(max-width: 768px) 100vw, 90vw"
-          className="object-contain"
+          /* Black type on nothing, so on black it is nothing. The site's own
+             utility turns it white in dark mode — the same one the pencil
+             icons use. */
+          className="object-contain invert-on-dark"
         />
 
         {/* HIS HEAD, AND IT WATCHES THE CURSOR. Noah: "I do not want my head

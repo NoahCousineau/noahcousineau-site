@@ -27,7 +27,16 @@ export type NewsletterBlock =
      sign-off worm, which is the same shape. A COLUMN image is a picture
      inside the writing. Both run the measure; the distinction is what they
      are, which is what a caption and the spacing around them key off. */
-  | { type: "image"; src: string; caption?: string; width?: "rule" | "column" }
+  | {
+      type: "image";
+      src: string;
+      caption?: string;
+      width?: "rule" | "column";
+      /** A twin whose ink is white, for dark mode — see the dividers. */
+      darkSrc?: string;
+      /** Greyscale art that a plain CSS invert handles correctly. */
+      invertOnDark?: boolean;
+    }
   | { type: "embed"; kind: "tiktok" | "youtube"; url: string; title: string }
   /* The sign-off. The address is written where this is rendered rather than
      copied into the content file, so an old issue cannot keep a stale one —

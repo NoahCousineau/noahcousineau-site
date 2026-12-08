@@ -14,6 +14,9 @@ await page.waitForFunction(() => {
   });
   return o.length === 0 || o.every((d) => getComputedStyle(d).opacity === "0");
 }, null, { timeout: 60000 }).catch(() => {});
+if (process.env.THEME === "dark") {
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+}
 await page.waitForTimeout(2500);
 await page.screenshot({ path: process.env.OUT || "/tmp/full.png", fullPage: true });
 console.log("shot", process.env.OUT);

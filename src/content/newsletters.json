@@ -31,7 +31,8 @@
           "type": "image",
           "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-03.png",
           "caption": "",
-          "width": "rule"
+          "width": "rule",
+          "darkSrc": "/assets/newsletter/issues/01/2026_Newsleter_Rules-03-dark.png"
         },
         {
           "type": "heading",
@@ -67,7 +68,8 @@
           "type": "image",
           "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-04.png",
           "caption": "",
-          "width": "rule"
+          "width": "rule",
+          "darkSrc": "/assets/newsletter/issues/01/2026_Newsleter_Rules-04-dark.png"
         },
         {
           "type": "heading",
@@ -131,7 +133,8 @@
           "type": "image",
           "src": "/assets/newsletter/issues/01/2026_Newsleter_Rules-05.png",
           "caption": "",
-          "width": "rule"
+          "width": "rule",
+          "darkSrc": "/assets/newsletter/issues/01/2026_Newsleter_Rules-05-dark.png"
         },
         {
           "type": "heading",
@@ -144,7 +147,8 @@
           "type": "image",
           "src": "/assets/newsletter/issues/01/Worm_Gif.gif",
           "caption": "",
-          "width": "rule"
+          "width": "rule",
+          "invertOnDark": true
         }
       ]
     }

@@ -1150,3 +1150,21 @@ body {
   --nl-head: #eee7d8;
   --nl-link: #f3b591;
 }
+
+/*
+  SWAPPING A PICTURE BETWEEN THEMES.
+  The newsletter's section dividers are a black hairline with a coloured star
+  at each end. On black the hairline vanishes, and a plain `invert-on-dark`
+  would have turned Noah's blue stars orange — so each divider has a twin
+  whose ink is white and whose stars are untouched, and the two are swapped
+  here rather than filtered.
+*/
+.nl-dark-only {
+  display: none;
+}
+:root[data-theme="dark"] .nl-light-only {
+  display: none;
+}
+:root[data-theme="dark"] .nl-dark-only {
+  display: block;
+}
