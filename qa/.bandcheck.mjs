@@ -11,7 +11,13 @@ const measure = () => {
     bands: bands.map((b) => {
       const inner = b.firstElementChild;
       const p = b.querySelector("p");
-      const arrows = [...b.querySelectorAll("img")].map((i) => r(i).w);
+      const arrows = [...b.querySelectorAll("img")].map((i) => r(i));
+      /* How far each arrow is from the type it points at, which is the
+         whole question on desktop. Negative would mean overlapping. */
+      const tb = r(p);
+      const gaps = arrows.length === 2
+        ? [tb.x - (arrows[0].x + arrows[0].w), arrows[1].x - (tb.x + tb.w)]
+        : [];
       const cs = getComputedStyle(inner);
       return {
         text: p.textContent.trim().slice(0, 26),
@@ -19,7 +25,9 @@ const measure = () => {
         gapBetweenRules: r(inner).h,
         fs: +getComputedStyle(p).fontSize.replace("px", ""),
         ruleWeight: cs.borderTopWidth,
-        arrows,
+        arrows: arrows.map((a) => a.w),
+        textBox: { x: tb.x, w: tb.w },
+        gapsToText: gaps,
       };
     }),
     cardKeyline: (() => {

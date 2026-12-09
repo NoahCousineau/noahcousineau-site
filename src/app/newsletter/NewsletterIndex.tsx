@@ -42,7 +42,7 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
      overhung by a scrollbar's width. Everything after it keeps the page's
      own measure, in the div below. */
   return (
-    <main className="w-full pt-[14vh] pb-[12vh]">
+    <main className="w-full pt-[14vh] md:pt-[9.5vh] pb-[12vh]">
       <NewsletterMasthead />
 
       <div className="mx-auto w-full max-w-(--maxw) px-(--gutter)">

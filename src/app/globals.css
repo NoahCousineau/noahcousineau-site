@@ -1155,10 +1155,11 @@ body {
   because a wider box would otherwise have thickened a line Noah has already
   had to ask me to get right once.
 
-  The arrows sit 5% in from each end of the band, so the rules run past them
-  to the screen edge. That was the lockup's own edge while the lockup was
-  90% wide; at 70% they stay with the rules rather than following it inward,
-  which would have left a long bare line at each end.
+  WHERE THE ARROWS ENDED UP. They sat 5% in from each end of the band for a
+  day, framing the rules rather than the words — which was wrong the moment
+  the rules became the whole window, because the arrow was then a third of a
+  screen from the line it points at. They are beside the type now (see the
+  desktop block below); the rules still run past them to the edge.
 */
 .nl-masthead-inner {
   width: 100%;
@@ -1186,6 +1187,54 @@ body {
   --nl-arrow-r-x: 5.3cqw;
 }
 
+/*
+  THE PHONE'S LAYOUT: the arrows are PINNED TO THE ENDS of the band and the
+  type is centred in the whole width, held off them by the inset. The band
+  is the page's own measure here, so the ends of the rules are a few
+  characters from the type and the arrows read as bracketing it.
+*/
+.nl-band-row {
+  position: relative;
+  width: 100%;
+  height: var(--nl-band-h);
+  border-top: var(--nl-band-rule) solid currentColor;
+  border-bottom: var(--nl-band-rule) solid currentColor;
+}
+.nl-band-row-open {
+  border-bottom: 0;
+}
+.nl-band-text {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: var(--nl-band-fs);
+  /* Keeps the line clear of the arrows whatever the face measures — without
+     it the text ran under both of them. */
+  padding-inline: var(--nl-band-inset);
+}
+.nl-band-row-bare .nl-band-text {
+  padding-inline: 0;
+}
+.nl-band-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: auto;
+}
+.nl-band-arrow-l {
+  left: var(--nl-arrow-l-x);
+  width: var(--nl-arrow-l-w);
+}
+.nl-band-arrow-r {
+  right: var(--nl-arrow-r-x);
+  width: var(--nl-arrow-r-w);
+}
+
 @media (min-width: 768px) {
   .nl-masthead-inner {
     max-width: none;
@@ -1210,16 +1259,47 @@ body {
        sits between, so holding them 101px apart around 18px type would
        have left a tall empty band rather than a masthead line. The rule
        WEIGHT is untouched: it is not content, and it is a line Noah has
-       already had to ask me to get right once. The inset halves with the
-       arrows, since its whole job is keeping the type clear of them. */
+       already had to ask me to get right once. */
     --nl-band-h: 3.38cqw;
     --nl-band-fs: 1.225cqw;
     --nl-band-rule: max(1.5px, 0.22cqw);
-    --nl-band-inset: 6cqw;
     --nl-arrow-l-w: 2.9cqw;
-    --nl-arrow-l-x: 5cqw;
     --nl-arrow-r-w: 2.19cqw;
-    --nl-arrow-r-x: 5cqw;
+    /* The space either side of the type. A touch wider than the type is
+       tall, so the arrows read as pointing AT the line rather than
+       crowding it. */
+    --nl-band-gap: 1.6cqw;
+  }
+
+  /*
+    THE DESKTOP'S LAYOUT (2026-12-08, Noah: "on desktop let's move the
+    arrows to be next to 'irregular updates from an irregular designer'").
+
+    The rules run the whole window now, so an arrow 5% in from each end sat
+    a third of a screen away from the line it is pointing at. Here the row
+    is simply a centred flex line — arrow, type, arrow — so the two travel
+    with the words however long they are, and the rules carry on past them
+    to the screen edge.
+
+    Which means the phone's `inset` and the two `-x` offsets go unread from
+    here up: they are positions for an absolutely-placed arrow, and nothing
+    is absolutely placed in this layout. They stay defined in `.nl-band`
+    because the phone still uses them.
+  */
+  .nl-band-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--nl-band-gap);
+  }
+  .nl-band-text {
+    position: static;
+    padding-inline: 0;
+  }
+  .nl-band-arrow {
+    position: static;
+    transform: none;
+    flex: none;
   }
 }
 

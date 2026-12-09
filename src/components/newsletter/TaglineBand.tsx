@@ -14,27 +14,14 @@ import Image from "next/image";
  * The arrows are photographs of clay and nothing moves them: "I DO NOT want
  * the arrows animated."
  *
- * EVERY SIZE NOW COMES FROM A CUSTOM PROPERTY (2026-12-08), because there
- * are two sets of them: on a phone the band is the page's own measure and
- * keeps the numbers it has always had, and from 768px up it runs the full
- * width of the window with a smaller set. Both live together in globals.css
- * under `.nl-band`, which is the only place the two layouts can be read
- * against each other. They are still percentages of the band's own
- * container, so each still scales with its own measure.
- *
- * The caller owns the container query, by putting `nl-band` on the element
- * it hands this; `--nl-band-*` are undefined without it, so the fallbacks
- * below are the phone's numbers rather than nothing.
+ * EVERY SIZE AND EVERY POSITION IS IN globals.css, under `.nl-band` and the
+ * three classes below. There are two layouts, not one: on a phone the band
+ * is the page's own measure with the arrows pinned to its ends, and from
+ * 768px up it runs the full width of the window with the arrows sitting
+ * either side of the type. Both live together in the stylesheet, which is
+ * the only place the two can be read against each other — and it is why
+ * this file carries no numbers at all.
  */
-
-const H = "var(--nl-band-h, 9.1cqw)";
-const FS = "var(--nl-band-fs, 3.3cqw)";
-const RULE = "var(--nl-band-rule, max(1.5px, 0.26cqw))";
-const INSET = "var(--nl-band-inset, 14cqw)";
-const AL_W = "var(--nl-arrow-l-w, 7.8cqw)";
-const AL_X = "var(--nl-arrow-l-x, 2.6cqw)";
-const AR_W = "var(--nl-arrow-r-w, 5.9cqw)";
-const AR_X = "var(--nl-arrow-r-x, 5.3cqw)";
 
 export default function TaglineBand({
   children,
@@ -70,12 +57,13 @@ export default function TaglineBand({
       style={{ marginTop: marginTop ? `${marginTop}%` : undefined }}
     >
       <div
-        className="relative w-full"
-        style={{
-          height: H,
-          borderTop: `${RULE} solid currentColor`,
-          borderBottom: ruleBelow ? `${RULE} solid currentColor` : undefined,
-        }}
+        className={[
+          "nl-band-row",
+          arrows ? "" : "nl-band-row-bare",
+          ruleBelow ? "" : "nl-band-row-open",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       >
         {arrows ? (
           <Image
@@ -83,31 +71,17 @@ export default function TaglineBand({
             alt=""
             width={700}
             height={462}
-            className="absolute top-1/2 h-auto -translate-y-1/2"
-            style={{ left: AL_X, width: AL_W }}
+            className="nl-band-arrow nl-band-arrow-l"
           />
         ) : null}
-        <p
-          className="absolute inset-0 m-0 flex items-center justify-center text-center"
-          style={{
-            fontFamily: "var(--font-serif)",
-            fontSize: FS,
-            /* Keeps the line clear of the arrows whatever the face measures
-               — without it the text ran under both of them. */
-            paddingLeft: arrows ? INSET : 0,
-            paddingRight: arrows ? INSET : 0,
-          }}
-        >
-          {children}
-        </p>
+        <p className="nl-band-text">{children}</p>
         {arrows ? (
           <Image
             src="/assets/newsletter/arrow-red-left.png"
             alt=""
             width={700}
             height={713}
-            className="absolute top-1/2 h-auto -translate-y-1/2"
-            style={{ right: AR_X, width: AR_W }}
+            className="nl-band-arrow nl-band-arrow-r"
           />
         ) : null}
       </div>

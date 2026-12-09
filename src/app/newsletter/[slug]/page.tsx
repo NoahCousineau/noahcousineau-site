@@ -268,7 +268,7 @@ export default async function NewsletterIssuePage(props: Props) {
 
   return (
     <main
-      className={`${bodyFace.variable} ${headingFace.variable} w-full pt-[14vh] pb-[12vh]`}
+      className={`${bodyFace.variable} ${headingFace.variable} w-full pt-[14vh] md:pt-[9.5vh] pb-[12vh]`}
     >
       {/* Full-width main, so the masthead's rules can reach the screen edge
           on desktop; the issue itself keeps the page's measure below. */}
