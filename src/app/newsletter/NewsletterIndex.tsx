@@ -57,9 +57,17 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
                229px drawing with a 327px title under it would read as two
                separate things.
 
+               CENTRED IN THE SCREEN (2026-12-08: "the size is good but
+               let's make sure it's centered on the page"). `margin-inline:
+               auto` on a grid item centres it in its own track, and the
+               track is the full column, so the 20% left over lands as 10%
+               either side. The type inside stays ranged left — the card is
+               centred, not the writing.
+
                Mobile only. The desktop grid is three columns of the page
-               measure and is untouched. */
-            <li key={n.slug} className="w-[60vw] md:w-full">
+               measure and is untouched; there the slot fills its track, so
+               the auto margins would have nothing to share out anyway. */
+            <li key={n.slug} className="mx-auto w-[60vw] md:mx-0 md:w-full">
               <Link href={`/newsletter/${n.slug}`} className="group block no-underline">
                 {/* THE BOX IS THE STORY. Noah draws one illustration per issue
                     and it stands in the keyline frame; until there is one, the
