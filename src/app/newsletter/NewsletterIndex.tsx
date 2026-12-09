@@ -54,7 +54,7 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
                     and it stands in the keyline frame; until there is one, the
                     issue number stands in its place, which is the whole reason
                     the number is data and not part of a picture. */}
-                <div className="relative aspect-[4/3] overflow-hidden border border-current transition-transform duration-(--dur-fast) ease-(--ease-out-expo) group-hover:-translate-y-1">
+                <div className="relative aspect-[4/3] overflow-hidden border-2 border-current transition-transform duration-(--dur-fast) ease-(--ease-out-expo) group-hover:-translate-y-1">
                   {n.illustration ? (
                     <Image
                       src={n.illustration}
@@ -103,47 +103,66 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
           ))}
         </ul>
 
-        {/* THE ENVELOPE COMES BACK (2026-12-07). Noah: "I would like the
-            spinning envelope to return to this page, just underneath the
-            oldest story. This will be between the oldest story and the
-            footer."
+      </div>
 
-            It is the about page's envelope — the same component, the same
-            artwork, the same backwards spin — rather than a second one that
-            merely looks like it. No clay arrows aimed at it: "I DO NOT want
-            the arrows pointing to the letter." The line above it is the
-            masthead's own band, which is what "formatted the same way as
-            'irregular updates from an irregular designer'" asks for. */}
-        {/* The card sizes itself in artboard units, so the section has to
-            declare one. Twice the size on a phone, which is what the about
-            page does with the same card and for the same reason — a 26%-wide
-            envelope on a 390px screen is a stamp. */}
-        <section
-          className="nl-u mt-[12vh] w-full"
-          style={{ containerType: "inline-size" }}
-          aria-label="Subscribe"
-        >
+      {/* THE ENVELOPE COMES BACK (2026-12-07). Noah: "I would like the
+          spinning envelope to return to this page, just underneath the
+          oldest story. This will be between the oldest story and the
+          footer."
+
+          It is the about page's envelope — the same component, the same
+          artwork, the same backwards spin — rather than a second one that
+          merely looks like it. No clay arrows aimed at it: "I DO NOT want
+          the arrows pointing to the letter." The line above it is the
+          masthead's own band, which is what "formatted the same way as
+          'irregular updates from an irregular designer'" asks for.
+
+          The card sizes itself in artboard units, so the box around it
+          declares one — twice the size on a phone, which is what the about
+          page does with the same card and for the same reason: a 26%-wide
+          envelope on a 390px screen is a stamp. */}
+
+      {/* 2026-12-08, Noah: "make the rule that is directly above 'subscribe
+          to the newsletter' also extend across the whole screen." It is the
+          masthead's own band, so it now gets the masthead's own box —
+          `nl-masthead-inner`, which is the page measure on a phone and the
+          whole window from 768px up. That is one class rather than a
+          second full-bleed rule, and it means the two lines cannot drift
+          apart: the type between them is the same size on both, which is
+          what "formatted the same way" asked for in the first place.
+
+          THE ENVELOPE STAYS ON THE PAGE'S MEASURE, in its own padded box
+          below. It is sized in artboard units off its container, so letting
+          it inherit a full-window container would have grown the card by
+          the same fifth the rule just gained. */}
+      <section className="mt-[12vh] w-full" aria-label="Subscribe">
+        <div className="nl-masthead-inner">
           <TaglineBand arrows={false} ruleBelow={false}>
             Subscribe to the newsletter
           </TaglineBand>
-          <a
-            href={SUBSCRIBE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="mx-auto mt-[4cqw] block w-fit no-underline"
-          >
-            <DraggableSpinCard
-              frontSrc="/assets/about/envelope-front.webp"
-              backSrc="/assets/about/envelope-back.webp"
-              rotationSpeedDegPerSec={-75}
-              widthUnits={504}
-              alt="Subscribe to Cousineau's Irregular"
-              invertOnDark
-              edge={false}
-            />
-          </a>
-          </section>
-      </div>
+        </div>
+
+        <div className="mx-auto w-full max-w-(--maxw) px-(--gutter)">
+          <div className="nl-u w-full" style={{ containerType: "inline-size" }}>
+            <a
+              href={SUBSCRIBE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="mx-auto mt-[4cqw] block w-fit no-underline"
+            >
+              <DraggableSpinCard
+                frontSrc="/assets/about/envelope-front.webp"
+                backSrc="/assets/about/envelope-back.webp"
+                rotationSpeedDegPerSec={-75}
+                widthUnits={504}
+                alt="Subscribe to Cousineau's Irregular"
+                invertOnDark
+                edge={false}
+              />
+            </a>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

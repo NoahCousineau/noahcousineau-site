@@ -1193,22 +1193,32 @@ body {
   }
   .nl-lockup {
     /* 2026-12-08: 90% first, then "Let's the header on desktop 70% of the
-       width, but keep the lines shooting across." Only the lockup moved —
-       the band is a separate container and still runs the full width, and
-       the arrows stay where they are, framing the ends of the rules rather
-       than tracking a wordmark that is now well inside them. The head and
-       the hand are percentages OF THIS BOX, so they came down with it
-       without a number being touched. */
-    width: 70%;
+       width, but keep the lines shooting across", then "bump up the main
+       header graphic a bit" — 78%. Only the lockup moves: the band is a
+       separate container and still runs the full width, and the arrows stay
+       where they are, framing the ends of the rules rather than tracking a
+       wordmark that is now well inside them. The head and the hand are
+       percentages OF THIS BOX, so they travel with it without a number
+       being touched. */
+    width: 78%;
   }
   .nl-band {
-    --nl-band-h: 6.76cqw;
-    --nl-band-fs: 2.45cqw;
+    /* 2026-12-08: "shrink the content between the two rules (the text and
+       arrows) down by half." Type and both arrows are exactly half what
+       they were, and the band's HEIGHT follows them at the same ratio it
+       has always had to the type (2.758) — the rules are what the content
+       sits between, so holding them 101px apart around 18px type would
+       have left a tall empty band rather than a masthead line. The rule
+       WEIGHT is untouched: it is not content, and it is a line Noah has
+       already had to ask me to get right once. The inset halves with the
+       arrows, since its whole job is keeping the type clear of them. */
+    --nl-band-h: 3.38cqw;
+    --nl-band-fs: 1.225cqw;
     --nl-band-rule: max(1.5px, 0.22cqw);
-    --nl-band-inset: 12cqw;
-    --nl-arrow-l-w: 5.79cqw;
+    --nl-band-inset: 6cqw;
+    --nl-arrow-l-w: 2.9cqw;
     --nl-arrow-l-x: 5cqw;
-    --nl-arrow-r-w: 4.38cqw;
+    --nl-arrow-r-w: 2.19cqw;
     --nl-arrow-r-x: 5cqw;
   }
 }
