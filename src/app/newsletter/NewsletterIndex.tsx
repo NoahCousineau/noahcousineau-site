@@ -48,7 +48,18 @@ export default function NewsletterIndex({ items }: { items: IndexItem[] }) {
       <div className="mx-auto w-full max-w-(--maxw) px-(--gutter)">
         <ul className="mt-[7vh] grid list-none grid-cols-1 gap-x-(--gutter) gap-y-[6vh] p-0 md:grid-cols-3">
           {items.map((n) => (
-            <li key={n.slug}>
+            /* 2026-12-08, Noah: "the story slot on the newsletter home page
+               on mobile is too large. Let's have it take up 60% of the
+               screen." 60vw, so it is 60% of the SCREEN rather than 60% of
+               the page's measure — the two differ by the gutter, and a
+               phone's gutter is 24px. The whole slot travels together:
+               frame, date and title are one card and one link, and a
+               229px drawing with a 327px title under it would read as two
+               separate things.
+
+               Mobile only. The desktop grid is three columns of the page
+               measure and is untouched. */
+            <li key={n.slug} className="w-[60vw] md:w-full">
               <Link href={`/newsletter/${n.slug}`} className="group block no-underline">
                 {/* THE BOX IS THE STORY. Noah draws one illustration per issue
                     and it stands in the keyline frame; until there is one, the
