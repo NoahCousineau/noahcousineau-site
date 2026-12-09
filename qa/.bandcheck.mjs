@@ -51,11 +51,11 @@ const browser = await chromium.launch({
 });
 for (const [label, width] of [["desktop 1512", 1512], ["desktop 1920", 1920], ["tablet 820", 820], ["phone 375", 375]]) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
-  await page.goto(`${BASE}/newsletter`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(600);
+  await page.goto(`${BASE}/newsletter`, { waitUntil: "load" });
+  await page.waitForTimeout(1200);
   console.log(label, JSON.stringify(await page.evaluate(measure), null, 1));
   if (width === 1512) {
-    await page.goto(`${BASE}/newsletter/welcome-to-the-irregular`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/newsletter/welcome-to-the-irregular`, { waitUntil: "load" });
     await page.waitForTimeout(400);
     const issue = await page.evaluate(measure);
     console.log("issue page 1512", JSON.stringify({ lockup: issue.lockup, bands: issue.bands, overflow: issue.docOverflow }, null, 1));
