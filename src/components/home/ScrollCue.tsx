@@ -168,6 +168,12 @@ export default function ScrollCue() {
 
   const measuredWidth = useRef(-1);
   useLayoutEffect(() => {
+    /* MEASURE, THEN STORE — which is what a layout effect is for, and the
+       one shape `react-hooks/set-state-in-effect` cannot tell apart from a
+       cascading render (2026-12-11). `measure()` reads the cue's own width
+       off the DOM; there is nowhere else to read it from and no render-time
+       answer to derive it from. */
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     measure();
     /* WIDTH ONLY. A phone's URL bar collapsing fires `resize` with a new
        HEIGHT, and re-fitting on that would change the gap mid-scroll — the

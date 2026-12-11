@@ -51,6 +51,23 @@ export function generateStaticParams() {
   return getAllSlugs().map((slug) => ({ slug }));
 }
 
+/*
+ * ONLY THESE SLUGS EXIST (2026-12-11).
+ *
+ * This route sits at the ROOT, so `[slug]` is the last thing standing
+ * between a URL and the 404 — and it was catching paths that belong to
+ * other routes. `/sitemap.xml` was built, listed in the routes manifest,
+ * written to disk as real XML... and served as the 404 page, because the
+ * prerender of that path went through here first and called `notFound()`.
+ * `/robots.txt` happened to win the same race, which is why nobody noticed.
+ *
+ * The slug set is fixed at build time — it is a folder of six case studies
+ * — so saying so costs nothing and takes this route out of the way of
+ * everything it was never meant to answer for. An unknown slug still gets
+ * the same 404 page; Next renders it without coming through here.
+ */
+export const dynamicParams = false;
+
 // Next.js 16: params is a Promise.
 export async function generateMetadata(
   props: PageProps<"/[slug]">

@@ -130,7 +130,15 @@ export default function ParallaxPhotos() {
             alt=""
             width={800}
             height={1000}
-            sizes="30vw"
+            /* THE WIDTH IT IS ACTUALLY PAINTED AT (2026-12-11), worked out
+               from the same `w` the box above uses, rather than a flat 30vw
+               for all seven. These are 350 to 460 units wide, which is 18.2
+               to 24.0vw — so 30vw was over-declaring every one of them, and
+               the optimiser rounds UP from whatever it is told, so each
+               came down one candidate larger than the page can show. They
+               are decoration: blurred, a fifth to two-fifths opaque, behind
+               the type. */
+            sizes={`${((p.w / 1920) * 100).toFixed(1)}vw`}
             className="w-full h-auto"
           />
         </div>

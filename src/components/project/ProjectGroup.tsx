@@ -380,9 +380,17 @@ function phoneRowVars(row: { phoneWidthPct?: number; phoneAspect?: string }) {
   if (row.phoneWidthPct) {
     /* (1920 - 1920*pct/100) / 2 is the margin the row wants from the
        screen edge; the grid has already given it `--grid-margin`, so this
-       pulls back the difference. */
+       pulls back the difference.
+
+       THE DIFFERENCE IS TAKEN IN CSS, NOT HERE (2026-12-11). This read
+       `(want - 250)`, with 250 written out as the phone's grid margin —
+       the same duplicated constant that put 15px of overflow into the
+       document on 2026-08-25, lying in wait for the next person to change
+       the margin. `--grid-margin` is a plain number, so calc can subtract
+       it, and the row now asks for its percentage of the SCREEN whatever
+       the grid is doing. */
     const want = (1920 * (1 - row.phoneWidthPct / 100)) / 2;
-    vars["--phone-row-margin"] = "calc(var(--u) * " + (want - 250).toFixed(2) + ")";
+    vars["--phone-row-margin"] = `calc(var(--u) * (${want.toFixed(2)} - var(--grid-margin)))`;
   }
   if (row.phoneAspect) vars["--phone-aspect"] = row.phoneAspect;
   return vars as React.CSSProperties;

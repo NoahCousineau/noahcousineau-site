@@ -510,17 +510,42 @@ html {
        390px screen: the C's ring ends at 48px and the toggle's begins at
        338px, which is 235 and 1664 in artboard units — a 250-unit margin
        clears both with a little air. */
-    --grid-margin: 250;
-    /* Out to the content margin, which is just clear of the fixed C mark:
-       its ring ends at 48px on a 390 screen, i.e. 236 units. */
-    --header-symbol-left: 250;
+    /* 250 -> 225, 2026-12-11. Noah: "make sure that the content on mobile
+       takes up just a bit more of the screen space. Scale the images on
+       mobile project pages to just be slightly larger."
+
+       THE MARGIN IS SET BY THE CONTROLS' INK, NOT THEIR BOXES, which is
+       what was left on the table. Both are padded for the thumb: on a
+       390px screen the C's element box runs 1.8 -> 47.8 but its RING ends
+       at 39.8, and the toggle's box starts at 338.3 while the switch
+       itself starts at 346.3. The 250 above was measured off the boxes
+       (48 and 338), so it was buying 8px of clearance from padding that
+       is already invisible.
+
+       Measured against the ink, with --chrome-right tightened below:
+       content runs 45.7 -> 344.3, so the symbol clears the C's ring by
+       9.2px and the section name clears the switch by 5.2px — both still
+       more air than a reader can see — and the pictures grow from 73.9%
+       of the screen to 76.6%. */
+    --grid-margin: 225;
+    /* Out to the content margin, where the grid's own left edge is. Read
+       from the variable (2026-12-11) rather than written out again: this
+       said 250 while the margin said 250, and the two would have drifted
+       apart the moment either moved. Noah: "I like how the icon is
+       aligned to the left side of the grid." */
+    --header-symbol-left: var(--grid-margin);
     /* Clear of the symbol on the left and the toggle on the right, applied
        to both sides so the section name stays centred on the page. */
     --proj-bar-side-min: 96px;
     /* 650 units is 132px at 390 — 15.6% of an 844-tall window, which is
        what 150 units comes to on the desktop this was tuned against. */
     --section-pad-bottom: 650;
-    --chrome-right: calc(100vw / 40);
+    /* 40 -> 60, 2026-12-11: 9.75px of air at the screen edge becomes
+       6.5px, which is what pays for the wider grid above. The controls
+       are the only things out here, they are the same size as before,
+       and the margin they have to clear is measured from where they
+       actually are — see --grid-margin. */
+    --chrome-right: calc(100vw / 60);
     /* "Please also double the size of the section title type on mobile."
        ...and again: "for the mobile project pages, let's double the size of
        the section titles again." 2 -> 4. */
@@ -614,12 +639,16 @@ html {
 
   .js-phone-wide {
     /* -130 -> -185, 2026-08-29: "increase the size of the paris poster more
-       in mobile." Reclaims 185 of the grid's 250 units, leaving 65 — about
-       13px on a 390 screen, which is a hair rather than a margin. That runs
-       the poster under the fixed C in the top corner while it scrolls past,
-       which is fine: the C is mix-blend-difference and inverts against
-       whatever is behind it. */
-    margin-inline: calc(var(--u) * -185);
+       in mobile." The row keeps 65 units of margin — about 13px on a 390
+       screen, which is a hair rather than a margin. That runs the poster
+       under the fixed C in the top corner while it scrolls past, which is
+       fine: the C is mix-blend-difference and inverts against whatever is
+       behind it.
+
+       WRITTEN AS "LEAVE 65", NOT "PULL BACK 185" (2026-12-11), so that
+       changing the grid's own margin cannot change this row's width. It
+       was `-185`, which only meant 65 while the margin was 250. */
+    margin-inline: calc(var(--u) * (65 - var(--grid-margin)));
   }
 }
 
@@ -668,13 +697,13 @@ html {
   );
   /* HOW FAR THE CHROME HAS MOVED FROM WHERE THE DESKTOP LAYOUT EXPECTS IT
      (2026-08-31).
-     
+      
      Not the same thing as --chrome-drop, and the difference matters. The
      phone has a drop of its own (20px, below) and the phone layout was drawn
      around it — its title already sits at 300 units, clear of everything. So
      anything correcting for the chrome must not add the phone's drop back on
      top of a layout that already accounts for it.
-     
+      
      This is the SURPLUS over desktop: zero at desktop, zero on a phone, and
      the band's value only in the band, which is the one place where the
      chrome moved out from under a layout that had not been redrawn for it.
@@ -963,6 +992,124 @@ body {
      It's invisible in every state, because the only thing that can ever
      sit directly below the curtain is the ink footer it matches. */
   border-bottom: 12px solid var(--color-ink);
+}
+
+/*
+  THE FOOTER'S TWO FORMS, CHOSEN BY THE STYLESHEET (2026-12-11).
+ 
+  A phone's footer is an ordinary element at the end of the document; every
+  wider window gets the full-viewport panel fixed behind the page that the
+  content curtain slides away from. That has always been true. What was new
+  is WHO DECIDES: it was `useIsPhone()`, a hook that cannot know the width
+  on the server and therefore returns false on the first render — so a
+  phone built the DESKTOP footer first, a black panel pinned over the whole
+  viewport, and then moved it to the end of the document a moment later.
+ 
+  Measured before this: a layout shift of 1.000 on every route at 390px and
+  0.000 at 1512, the footer named as the source each time. A whole-viewport
+  jump is the worst single number Core Web Vitals can report, and it was
+  there on every phone visit — hidden behind the loading curtain, which is
+  why it had never been seen.
+ 
+  A media query knows the width before the first pixel is painted. The hook
+  still decides everything INSIDE the footer, where being a frame late
+  moves nothing that is on screen; it no longer decides the box.
+ 
+  These rules sit outside `@layer`, so they outrank the element's Tailwind
+  utilities deliberately — the position of this element is not something a
+  utility should be able to set by accident.
+*/
+.site-footer {
+  position: relative;
+  width: 100%;
+  /* A DEFINITE height, not a minimum (2026-08-30). Noah: "it looks like the
+     head and finger got moved up too much on the mobile footer."
+
+     The artboard inside the footer is `h-full`, and a percentage height only
+     resolves against a parent with a definite height. `fixed inset-0` gives
+     it one for free; `min-height` does not — so the artboard collapsed to
+     its content and the head and the fallen hand, which are both placed with
+     `bottom: <units>` against it, anchored to a much shorter box and rose up
+     into the links. An exact height puts them back where they were drawn. */
+  height: 100dvh;
+}
+.site-footer-spacer {
+  display: none;
+}
+@media (min-width: 768px) {
+  .site-footer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: auto;
+    /* `inset-0` anchors all four edges to the real viewport, so the box
+       needs no height of its own — and must not have one, or it is back to
+       computing a viewport height from a unit that can fall short of it.
+       See NO GAP AT THE TOP in Footer.tsx. */
+    height: auto;
+  }
+  .site-footer-spacer {
+    display: block;
+  }
+}
+
+/*
+ * THE PROJECT ID CARD, BOTH WAYS ROUND (2026-12-11).
+ *
+ * The card used to be built twice on a phone: the component asked the
+ * phone hook, which answers "no" on the server and on the first client
+ * render, so a 390px screen got the desktop card (title and credits in a
+ * row, 90px tall) and then the phone card (stacked, 242px tall) at
+ * hydration. A 0.097 layout shift, measured on /socal-earth, from a card
+ * nobody could see moving because the loading curtain was over it.
+ *
+ * The desktop card is the base state and the phone card is the media
+ * query, which is the order the markup is served in. Outside `@layer` on
+ * purpose, like the footer's rules below: these have to outrank the
+ * Tailwind utilities still on the elements.
+ *
+ * The one number that is not here is the credit grid's row count — see
+ * the note in ProjectIdBox.tsx for why it cannot be, and how it arrives.
+ */
+.proj-idbox {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  column-gap: calc(var(--u) * 120);
+  padding: calc(var(--u) * 20) calc(var(--u) * 56);
+}
+.proj-idbox-title {
+  font-size: var(--text-project-title);
+}
+.proj-idbox-credits {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  grid-template-rows: var(--idbox-rows);
+  grid-auto-flow: column;
+  column-gap: calc(var(--u) * 96);
+  row-gap: calc(var(--u) * 40);
+}
+@media (max-width: 767px) {
+  /* 2026-08-25, Noah: "Move the title down as to not conflict with the 'C'
+     logo. Increase the project title size by 2x. Have the credit
+     information below the title, left aligned." The card becomes a column,
+     so the credits fall under the title at the same left edge, and the
+     credit grid drops to a single track — three across a phone is three
+     words per line. The top inset that moves the title clear of the C mark
+     is ProjectHeader's, not this card's. */
+  .proj-idbox {
+    flex-direction: column;
+    justify-content: flex-start;
+    row-gap: calc(var(--u) * 70);
+    padding: calc(var(--u) * 20) calc(var(--u) * 40);
+  }
+  .proj-idbox-title {
+    font-size: calc(var(--text-project-title) * 2);
+  }
+  .proj-idbox-credits {
+    grid-template-columns: max-content;
+    grid-template-rows: var(--idbox-rows-phone);
+  }
 }
 
 /* Accessibility: kill all motion when the OS asks for it */

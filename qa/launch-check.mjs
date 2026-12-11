@@ -1,7 +1,10 @@
 /* Every page, every tier: console errors, hydration mismatches, failed
  * requests. The things a visitor would hit that a layout audit cannot see. */
 import { chromium } from "playwright-core";
-const PW=process.env.SITE_PASSWORD, B="http://localhost:3100";
+/* QA_BASE like every other script in here (2026-12-11) — this was pinned
+   to :3100, so it could only ever be run against one particular server and
+   died with a connection error against any other. */
+const PW=process.env.SITE_PASSWORD, B=process.env.QA_BASE||"http://localhost:3000";
 const PAGES=["/","/about","/work","/sprouts-farmers-market","/corita-art-center","/socal-earth","/cultural-olympiad-poster","/valley-strong-credit-union","/more-work","/no-such-page"];
 const WIDTHS=[390,900,1512];
 const b=await chromium.launch({executablePath:"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"});

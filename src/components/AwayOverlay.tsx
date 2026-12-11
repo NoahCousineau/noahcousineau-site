@@ -160,10 +160,13 @@ export default function AwayOverlay({
   const [clockWanted, setClockWanted] = useState(false);
   // Paused site-wide unless held open for the bench — see AWAY_SCREEN_ENABLED.
   const away = forceOpen || (AWAY_SCREEN_ENABLED && awayState);
-  /* Latch: the first time the screen is wanted, the clock mounts and stays. */
-  useEffect(() => {
-    if (away) setClockWanted(true);
-  }, [away]);
+  /* Latch: the first time the screen is wanted, the clock mounts and stays.
+     Set DURING RENDER, not in an effect (2026-12-11) — React's own
+     "adjusting state when a prop changes" pattern. In an effect it was one
+     extra commit between the screen being wanted and the clock existing,
+     and `react-hooks/set-state-in-effect` was right to flag it: the clock
+     is the one thing on this screen that has to be there immediately. */
+  if (away && !clockWanted) setClockWanted(true);
 
   /* Announce the away screen so the rest of the site can stand itself back up
    * behind it (2026-08-22, per Noah: "It would also be good if the animations

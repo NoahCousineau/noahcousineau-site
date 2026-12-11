@@ -12,5 +12,8 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/api/", "/dev/", "/password"],
     },
+    /* Named here as well as served at /sitemap.xml: a crawler that arrives
+       at robots.txt first should not have to guess the file exists. */
+    sitemap: "https://noahcousineau.com/sitemap.xml",
   };
 }

@@ -801,3 +801,106 @@ load the live page and measure the actual DOM (`getBoundingClientRect`,
 `getComputedStyle`) rather than trusting a description of the fix — several
 past "fixes" looked right in code but didn't change on-page pixels because
 the wrong element in the render tree was being targeted.
+
+## The phone hook cannot decide a LAYOUT
+
+`useIsPhone()` answers `false` on the server and on the first client render
+— it has to, because React requires the first client render to match the
+HTML it is hydrating, and the server has no viewport. So a component that
+chooses its BOX from that hook builds the desktop box first and the phone
+box a moment later, and the difference is a layout shift on every phone
+visit. The loading curtain hides it from a reader and not from the metric.
+
+Measured on 2026-12-11 at 390px, before the fix: **CLS 1.000 on every
+route**, with `footer` as the source — `{phone ? "relative w-full" :
+"fixed inset-0"}` meant a phone built a fixed, full-viewport footer at the
+top of the document and then moved it to the end. The project ID card was
+the next worst at 0.097 (`flex-row` 90px tall becoming `flex-col` 242px).
+Both are CSS now — `.site-footer` and `.proj-idbox` in globals.css, each
+with the desktop state as the base and the phone state in a media query,
+which is the order the markup is served in. Afterwards: 0.000 on
+/newsletter, 0.025 on /socal-earth, 0.021 on /corita-art-center.
+
+**The rule, then: the hook may decide BEHAVIOUR and never a box.** Speeds,
+which trigger a scroll animation watches, whether a thing is draggable,
+which sprite sheet to load — all fine, none of them move anything. Widths,
+heights, paddings, flex directions, grid tracks and font sizes belong in a
+media query. Where CSS genuinely cannot work a number out — the ID card's
+credit grid needs `repeat(ceil(credits / columns))`, and `repeat()` wants a
+literal — compute BOTH answers on the server, where the data is, and hand
+them over as custom properties for the media query to choose between.
+
+`src/components/home/Hero.tsx` is the one that is still like this, and it
+is the reason `/` still measures 0.164: it picks a whole layout table
+(`HERO_PHONE` vs `HERO_DESKTOP`) plus its own `--u` basis from the hook, and
+`BehindHead` branches with it. The same treatment would work — both tables
+as custom properties, `Place` already takes `xCss`/`yCss`/`wCss` — but it
+is the site's signature screen and it was left alone deliberately rather
+than rewritten in a pre-submission pass.
+
+## A root `[slug]` route swallows the metadata routes
+
+`src/app/[slug]/page.tsx` sits at the ROOT, so it is the last thing between
+a URL and the 404 — and until 2026-12-11 it was answering for paths that
+belong to other routes. `/sitemap.xml` was built, listed in
+`routes-manifest.json`, and written to `.next/server/app/sitemap.xml.body`
+as real XML; the page still served the 404, because the prerender of that
+path went through `[slug]` first and called `notFound()`. Its `.meta` file
+said `"status": 404` with `_N_T_/[slug]/page` among its cache tags, which is
+how to recognise this. `/robots.txt` happened to win the same race, which is
+why it worked and nothing looked wrong.
+
+`export const dynamicParams = false` is the fix: the slug set is fixed at
+build time, so saying so takes the route out of the way of everything it was
+never meant to answer for. An unknown slug still renders the same 404 page.
+**If a new metadata route or top-level file route ever 404s, look here
+first** — and check `.next/server/app/<name>.meta`, not just the build's
+route list, which lists the route either way.
+
+## `next start` keeps serving while you rebuild under it
+
+A running `next start` reads from `.next` at request time. Rebuild while it
+is up and it begins serving the NEW HTML with the NEW asset hashes from the
+OLD process, which cannot find them: the stylesheet comes back **500**, and
+every page is then unstyled. Nothing crashes and nothing says so.
+
+This wasted an hour on 2026-12-11. An unstyled page measures as a real page
+— it has a document, rects, images — so a geometry pass against it returns
+plausible, entirely fictional numbers: `--grid-margin` read as empty,
+`.proj-bar-symbol` measured 374x386 instead of 33x34, and a 33px overflow
+was reported on /cultural-olympiad-poster that does not exist. The port was
+in use, so the restart had failed silently and the old process was still
+answering.
+
+**So: after every build, restart the server and then prove the CSS is
+there.** One line is enough —
+
+```bash
+curl -s http://localhost:3200/socal-earth | grep -o '/_next/static/chunks/[a-z0-9_-]*\.css' | head -1
+```
+
+— and fetch that path expecting 200 and a four-figure byte count. A probe
+that reads a custom property off `:root` and finds nothing is reading a
+broken page, not a broken site.
+
+## The phone's margin is set by the controls' INK, not their boxes
+
+`--grid-margin` on a phone exists to hold the fixed C mark and the theme
+toggle off the grid. Both controls are padded for the thumb, so their
+element boxes are much bigger than the marks a reader sees: measured at
+390px, the C's box runs 1.8 → 47.8 while its RING ends at **39.8**, and the
+toggle's box starts at 338.3 while the switch itself starts at **346.3**.
+
+The original 250 units was measured off the boxes and so was buying 8px of
+clearance from padding that is already invisible. 225 units, with
+`--chrome-right` tightened from `100vw/40` to `100vw/60`, leaves the symbol
+9.2px clear of the ring and the section name 5.2px clear of the switch, and
+the pictures grew from 73.9% of the screen to 76.6% — which is what Noah
+asked for ("the content on mobile takes up just a bit more of the screen
+space"). `qa/.geometry.mjs` reports all of these together per route.
+
+**Both numbers that depend on this margin now READ it** rather than
+repeating it: `--header-symbol-left` is `var(--grid-margin)`, and
+`phoneRowVars` and `.js-phone-wide` subtract it in `calc`. They used to be
+written out as literal 250s and -185s, which is the same duplicated-constant
+bug that put 15px of overflow into the document in August.

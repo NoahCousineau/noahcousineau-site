@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { gsap } from "gsap";
@@ -328,8 +329,16 @@ export default function FooterCLogo({
   }, [containerRef, triggerRef, seedRotation, loose, rotationRef, diameter, reset, place]);
 
   return (
-    <a
+    /* A ROUTER LINK, NOT A BARE <a> (2026-12-11). This was the one navigation
+       on the site that reloaded the document: the mark at the top-left and
+       the hand beside this one are both `next/link` already, and a full
+       reload here meant the loading curtain ran again on the way to /about.
+       `prefetch={false}` for the same reason it is off on the hand — the
+       footer is at the bottom of every page, so prefetching from it would
+       fetch /about on nearly every visit whether anyone goes there or not. */
+    <Link
       ref={elRef}
+      prefetch={false}
       href="/about"
       aria-label="About me"
       draggable={false}
@@ -378,6 +387,6 @@ export default function FooterCLogo({
           moved to CMark on 2026-11-27, when the rebuilt 404 took the same
           mark as its way home — one copy, so the two cannot drift. */}
       <CMark />
-    </a>
+    </Link>
   );
 }

@@ -623,7 +623,18 @@ export default function ProjectHeader({
                   src={spec.src}
                   alt=""
                   fill
-                  sizes="30vw"
+                  /* THE MARK IS HALF A PHONE WIDE (2026-12-11). This said a flat
+                     `30vw`, which is the desktop figure: measured across the six
+                     pages at 390, the header marks paint at 16.5 to 43.7vw, so
+                     the widest of them were asking the optimiser for a 256px
+                     picture and painting 340 device pixels of it. 48vw covers the
+                     largest tier (SIZE_TIERS_OF_KIND_MAX tops out at the kind's
+                     cap) with air, and still lands on the 384 candidate at 2x
+                     rather than jumping to 640. 26vw on a desktop is the same
+                     measurement from the other end — the marks reach 24.9vw at
+                     1512, and 30vw was buying the 1080 candidate where 828 is
+                     already sharp. */
+                  sizes="(max-width: 767px) 48vw, 26vw"
                   className={`object-contain pointer-events-none${
                     spec.invertOnDark ? " invert-on-dark" : ""
                   }`}

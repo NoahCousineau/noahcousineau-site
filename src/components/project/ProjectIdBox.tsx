@@ -1,5 +1,4 @@
 "use client";
-import { useIsPhone } from "@/lib/useIsPhone";
 
 /*
  * ProjectIdBox — the white "ID card" that sits over the top of every
@@ -49,7 +48,8 @@ export type Credit = { role: string; names: string[] };
  * The title doubles. The top inset that moves it clear of the "C" mark lives
  * in ProjectHeader, which owns the inset — not here.
  */
-const PHONE_TITLE_SCALE = 2;
+/* The title's own doubling is `.proj-idbox-title` in globals.css, where
+   the rest of the phone card now lives. */
 const PHONE_CREDIT_COLUMNS = 1;
 
 /* Credit columns. Two since 2026-10-20 — Noah, on Sprouts: "let's make the
@@ -85,20 +85,35 @@ export function ProjectIdBox({
    */
   bare?: boolean;
 }) {
-  const phone = useIsPhone();
-  const columns = phone ? PHONE_CREDIT_COLUMNS : CREDIT_COLUMNS;
+  /*
+   * THE WIDTH IS THE STYLESHEET'S QUESTION, NOT THIS COMPONENT'S
+   * (2026-12-11).
+   *
+   * This asked the phone hook, which cannot know the width on the server
+   * or on the first client render — so a phone was served the desktop card
+   * (title and credits side by side, 90px tall) and then rebuilt it as the
+   * phone card (stacked, 242px tall) at hydration. Measured on
+   * /socal-earth at 390: a layout shift of 0.097, the largest left on the
+   * site after the footer's. The loading curtain hides it from a reader
+   * and not from the metric.
+   *
+   * Everything that differed is a media query in globals.css now. The one
+   * thing CSS cannot work out for itself is the credit grid's ROW count,
+   * because `repeat()` needs a literal and the count is
+   * ceil(credits / columns) — so both answers are computed here, where the
+   * credit list is, and handed over as custom properties. They depend on
+   * the DATA and not on the viewport, which is the whole point.
+   */
+  const rows = (cols: number) => `repeat(${Math.max(1, Math.ceil(credits.length / cols))}, max-content)`;
   return (
     <div
-      className={`${bare ? "" : "bg-[color:var(--color-paper)]"} flex ${
-        phone ? "flex-col items-start" : "items-start justify-between"
-      }`}
-      style={{
-        columnGap: "calc(var(--u) * 120)",
-        rowGap: phone ? "calc(var(--u) * 70)" : undefined,
-        padding: phone
-          ? "calc(var(--u) * 20) calc(var(--u) * 40)"
-          : "calc(var(--u) * 20) calc(var(--u) * 56)",
-      }}
+      className={`${bare ? "" : "bg-[color:var(--color-paper)]"} proj-idbox`}
+      style={
+        {
+          "--idbox-rows": rows(CREDIT_COLUMNS),
+          "--idbox-rows-phone": rows(PHONE_CREDIT_COLUMNS),
+        } as React.CSSProperties
+      }
     >
       {/* Title — lowercase, Akzidenz regular, matches the artboard's
           two-stacked-line lockup ("sprouts" / "farmers market"). Tighter
@@ -112,11 +127,8 @@ export function ProjectIdBox({
           Tailwind scale (next stop is `tracking-normal` at 0em, a bigger
           jump than "slightly" asked for). */}
       <h1
-        className="lowercase leading-[1.02] m-0 shrink-0"
+        className="lowercase leading-[1.02] m-0 shrink-0 proj-idbox-title"
         style={{
-          fontSize: phone
-            ? `calc(var(--text-project-title) * ${PHONE_TITLE_SCALE})`
-            : "var(--text-project-title)",
           fontFamily: "var(--font-sans)",
           letterSpacing: "-0.01em",
         }}
@@ -157,20 +169,12 @@ export function ProjectIdBox({
 
           `min-w-0` still lets the grid shrink inside the outer no-wrap flex
           row instead of forcing the title to squeeze. */}
-      <div
-        className="grid min-w-0"
-        style={{
-          gridTemplateColumns: `repeat(${columns}, max-content)`,
-          /* DOWN EACH COLUMN, then across — see CREDIT_COLUMNS. The row
-             count has to be given explicitly for that: with only the
-             columns named, `column` flow would put every credit in one
-             tall column and add more columns as it ran out of rows. */
-          gridTemplateRows: `repeat(${Math.max(1, Math.ceil(credits.length / columns))}, max-content)`,
-          gridAutoFlow: "column",
-          columnGap: "calc(var(--u) * 96)",
-          rowGap: "calc(var(--u) * 40)",
-        }}
-      >
+      {/* DOWN EACH COLUMN, then across — see CREDIT_COLUMNS. The row count
+          has to be given explicitly for that: with only the columns named,
+          `column` flow would put every credit in one tall column and add
+          more columns as it ran out of rows. Both counts arrive as custom
+          properties above. */}
+      <div className="min-w-0 proj-idbox-credits">
         {credits.map((c) => (
           <div key={c.role} className="min-w-[7rem]">
             <div

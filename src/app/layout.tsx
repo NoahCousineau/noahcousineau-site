@@ -34,6 +34,13 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Noah Cousineau",
   },
+  /* 2026-12-11: the OG image was already generated (opengraph-image.png)
+     and every other network read it, but X reads its own tags and falls
+     back to a small square thumbnail without them. One line, and a shared
+     link opens as a full-width card. */
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({

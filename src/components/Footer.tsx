@@ -505,14 +505,19 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
           of the document, nothing fixed and nothing to uncover. It cannot
           flicker because there is nothing behind anything. The reveal is a
           desktop flourish and desktop keeps it. */}
-      {!phone && (
-        <div
-          ref={spacerRef}
-          aria-hidden
-          className="w-full"
-          style={{ height: "100vh", minHeight: "calc(100dvh + 15vh)" }}
-        />
-      )}
+      {/* Always rendered, hidden by the stylesheet on a phone — see THE
+          FOOTER'S TWO FORMS in globals.css. It was `{!phone && ...}`, which
+          meant the server could not know whether to reserve this screen of
+          scroll and always reserved it, then took it away on a phone once
+          the hook reported. Nothing reads this element on a phone: the two
+          triggers that use it are both inside `!phone` branches, and the
+          fallen hand asks for `footerRef` there instead. */}
+      <div
+        ref={spacerRef}
+        aria-hidden
+        className="w-full site-footer-spacer"
+        style={{ height: "100vh", minHeight: "calc(100dvh + 15vh)" }}
+      />
       {/* LAYOUT (2026-08-20, per Noah: "Make it so the 'Cousineau' logo is
           near the top with the page information below the logo. Then at the
           bottom of the browser window, I want my head to just peek out from
@@ -538,20 +543,9 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
           so there's no unit to fall short regardless of toolbar state. */}
       <footer
         ref={footerRef}
-        className={`bg-[color:var(--color-ink)] text-[color:var(--color-paper)] flex flex-col justify-start overflow-hidden ${
-          phone ? "relative w-full" : "fixed inset-0 z-0"
-        }`}
-        /* A DEFINITE height, not a minimum (2026-08-30). Noah: "it looks like
-           the head and finger got moved up too much on the mobile footer."
-           
-           The artboard inside this is `h-full`, and a percentage height only
-           resolves against a parent with a definite height. `fixed inset-0`
-           gave it one for free; `min-height` does not — so the artboard
-           collapsed to its content and the head and the fallen hand, which
-           are both placed with `bottom: <units>` against it, anchored to a
-           much shorter box and rose up into the links. An exact height puts
-           them back where they were drawn. */
-        style={phone ? { height: "100dvh" } : undefined}
+        className="bg-[color:var(--color-ink)] text-[color:var(--color-paper)] flex flex-col justify-start overflow-hidden site-footer"
+        /* `site-footer` carries the box — see THE FOOTER'S TWO FORMS in
+           globals.css, which also keeps the note below. */
       >
       <div
         ref={artboardRef}
