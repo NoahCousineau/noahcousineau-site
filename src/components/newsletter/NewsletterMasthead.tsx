@@ -125,19 +125,35 @@ export default function NewsletterMasthead() {
                 homepage." Only the wordmark is the link — the head and the
                 hand are drawn after it and sit on top, so a click on either
                 of those is not a click on this. */}
-            <Link href="/newsletter" className="absolute inset-0 block">
-              <Image
-                src="/assets/newsletter/wordmark.png"
-                alt="Cousineau's Irregular"
-                fill
-                priority
-                sizes="(max-width: 768px) 100vw, 70vw"
-                /* Black type on nothing, so on black it is nothing. The
-                   site's own utility turns it white in dark mode — the same
-                   one the pencil icons use. */
-                className="object-contain invert-on-dark"
-              />
-            </Link>
+            {/* THE PAGE'S H1 (2026-12-12). /newsletter exposed an <h2> per
+                issue and no level-1 heading at all, so the page had no top
+                to its outline — the same defect / and /about had. The
+                wordmark is the masthead, so it becomes the heading rather
+                than gaining a hidden copy, and the h1's accessible name
+                comes from the image's alt.
+
+                Wrapping the LINK and not the box around it is deliberate:
+                that box also holds the head and the hand, which have no
+                business inside a heading. Costs nothing in layout — the
+                link is `absolute inset-0`, so this h1 is a static block
+                with no in-flow children and zero height, and the link still
+                positions against the `relative` box above. Verified
+                identical at 390/768/1512/1920. */}
+            <h1 className="m-0">
+              <Link href="/newsletter" className="absolute inset-0 block">
+                <Image
+                  src="/assets/newsletter/wordmark.png"
+                  alt="Cousineau's Irregular"
+                  fill
+                  priority
+                  sizes="(max-width: 768px) 100vw, 70vw"
+                  /* Black type on nothing, so on black it is nothing. The
+                     site's own utility turns it white in dark mode — the
+                     same one the pencil icons use. */
+                  className="object-contain invert-on-dark"
+                />
+              </Link>
+            </h1>
 
             {/* HIS HEAD, AND IT WATCHES THE CURSOR. Noah: "I do not want my
                 head to move, but I DO want the eyes to track the cursor like

@@ -1246,7 +1246,7 @@ A DOM walk cannot tell them apart either — it ignores ARIA entirely, so it
 reports the letters on both pages and the lockup's own label on neither.
 Go to the AX tree, and read the role.
 
-## Two pages had no heading at all
+## Three pages had no heading at all
 
 Measured the same way: `/work` and every project page expose a level-1
 heading, and `/` and `/about` exposed **none**. The site's front door had
@@ -1266,6 +1266,41 @@ is belt-and-braces — but verify rather than assume: the lockup's box and
 the about title's box and computed `font-size` are **identical to the
 pixel** at 390, 768, 1512 and 1920 against the previous build.
 
+`/newsletter` was the third, and it was only found because the check was
+left behind as an instrument instead of being run by hand on the pages I
+happened to think of. It had an `<h2>` per issue and no level-1 heading at
+all, so the page had no top to its outline. Its masthead wordmark is now
+the `h1`, which also gives `/newsletter/<slug>` one, since both draw the
+same component.
+
+There the `h1` wraps the wordmark's **`<Link>`**, not the box around it,
+because that box also holds the head and the hand and neither belongs
+inside a heading. It costs nothing in layout: the link is
+`absolute inset-0`, so the `h1` is a static block with no in-flow children
+and zero height, and the link still positions against the `relative` box
+above it. Verified identical at 390/768/1512/1920, wordmark, lockup,
+masthead inner and first issue title.
+
 A `<div>` that is visibly the page's headline is the usual cause of a
 missing `h1`. Prefer promoting it to an `sr-only` heading: an `sr-only`
 copy beside a `role="img"` label gets the name announced twice.
+
+### `qa/.axtree.mjs`
+
+Reports, per route, the level-1 heading, the heading count, unnamed
+buttons and links, and single-character `StaticText` nodes — and it counts
+`InlineTextBox` separately and tells you to ignore it, so the trap above
+cannot be walked into twice. Exits non-zero on a route with a problem.
+
+```
+QA_BASE=http://localhost:3200 ROUTES="/,/about,/newsletter" node qa/.axtree.mjs
+```
+
+It flags a single-character `StaticText` only when the character is a
+letter or a digit. A lone `·` is an ordinary separator between two text
+nodes — `/newsletter`'s "Issue 01 · 7 December" is three of them — and
+reads as punctuation in its paragraph. Flagging that was a false positive
+the first time this ran.
+
+All eleven routes pass: every one exposes an `h1`, names every control,
+and spells nothing out.
