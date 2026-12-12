@@ -113,8 +113,12 @@ const PHONE_HAND_W_UNITS = 900 * 1.2;
  */
 const PHONE_HAND_MAX_PX = 240;
 const PHONE_LABEL_MAX_PX = 24;
-/** The hand's rendered width: artboard units until they exceed the cap. */
-const PHONE_HAND_W_CSS = `min(calc(var(--u) * ${PHONE_HAND_W_UNITS}), ${PHONE_HAND_MAX_PX}px)`;
+/** The hand's rendered width: artboard units until they exceed the cap.
+ *  The cap is a variable so the phone-landscape block in globals.css can
+ *  lower it — sideways there is a third of the height and the 240px hand
+ *  is most of it. Every offset in the lockup is a fraction of this width
+ *  (see PHONE_TIP_DX), so lowering it moves the fingertip with it. */
+const PHONE_HAND_W_CSS = `min(calc(var(--u) * ${PHONE_HAND_W_UNITS}), var(--hand-max-w, ${PHONE_HAND_MAX_PX}px))`;
 const PHONE_LABEL_GAP_UNITS = 40;
 const PHONE_LABEL_FONT = 96 * 1.2;
 
@@ -555,7 +559,11 @@ export default function FallenHand({
     return (
       <div
         ref={rootRef}
-        className="absolute flex flex-col items-center"
+        /* `js-hand-lockup` is the stylesheet's handle on the whole see-saw
+           — hand, words and rule as one object. The phone-landscape block
+           in globals.css shrinks it and drops it clear of the link
+           columns; nothing else reads the class. */
+        className="absolute flex flex-col items-center js-hand-lockup"
         style={{
           /* THREE QUARTERS OF THE SCREEN, BUT NOT MORE THAN 420px. On a
              phone 75% is 292px and this is unchanged; across the middle band
@@ -564,14 +572,22 @@ export default function FallenHand({
              centring on `margin-inline` keeps the see-saw a self-contained
              object at the foot of the footer instead of a line drawn across
              everything else. */
-          left: 0,
-          right: 0,
+          /* Centred by default. Through a variable so the phone-landscape
+             block in globals.css can move the whole see-saw to the right
+             margin, where the link columns are short and there is room for
+             it; `margin-inline: auto` stops applying on its own once one
+             side is `auto` and the other is not. */
+          insetInline: "var(--hand-lockup-inset, 0)",
           marginInline: "auto",
-          width: "min(75%, 420px)",
+          /* Through a variable so the phone-landscape block in globals.css
+             can shrink the whole see-saw — the rule's length is this width,
+             so the hand and the plank have to be resized together or the
+             line stops ending where the words do. */
+          width: "var(--hand-lockup-w, min(75%, 420px))",
           /* Negative, so `max` is what caps its MAGNITUDE: the wrist runs
              off the bottom edge by 61px on a phone and never by more than
              70, however wide the window gets. */
-          bottom: `max(calc(var(--u) * ${PHONE_BOTTOM_UNITS}), -70px)`,
+          bottom: `var(--hand-lockup-bottom, max(calc(var(--u) * ${PHONE_BOTTOM_UNITS}), -70px))`,
           /* No gap on a phone: "make the line sit on the very tip of the
              finger." The fingertip is placed at the fulcrum box's own top
              edge (see PHONE_TIP_DX), so any gap here is daylight between the

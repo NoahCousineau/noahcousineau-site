@@ -275,6 +275,36 @@ function buildSpecs(
       src: icon.src,
       aspect,
       invertOnDark: icon.kind === "pencil",
+      /* LINE ART GOES BEHIND THE MARK (2026-12-11). Noah: "I noticed some
+         issues with drawings overlapping with the project icon
+         animations, let's look into that."
+
+         The pile packs around the mark's OPENING frame and the mark then
+         grows into its neighbours, which is a deliberate trade and the
+         only alternative to the hole Noah reported three times — see "The
+         pile packs around the mark it can see" in CLAUDE.md. It cannot be
+         had both ways while the pile is static. What CAN be chosen is who
+         is on top, and the answer is not the same for every neighbour:
+
+           a clay or paper cut-out in front of the mark reads as collage.
+           It is opaque, so the mark simply continues out the other side,
+           and the note on `behind` below is right about it.
+
+           a PENCIL drawing in front of the mark does not. It is line art
+           on nothing, so its strokes cut across the mark while the mark
+           shows through the gaps between them — the reader sees a mark
+           with scratches on it rather than an object behind another one.
+           Measured on /more-work, where the drawn laptop and paint bucket
+           sit across the ampersand's lower loop, and on /socal-earth,
+           where the drawn flower and the bird cross the sun.
+
+         So there are three layers rather than two: drawings at the back,
+         the mark in the middle, clay and paper in front. The cost is that
+         a drawing can no longer stand in front of a clay shape either,
+         which is the price of a single z-order — and in the six piles it
+         reads as line art set behind the solids, which is where line art
+         in a collage usually is. */
+      layer: icon.kind === "pencil" ? 0 : 2,
     };
   });
   if (iconSrc) {
@@ -304,8 +334,15 @@ function buildSpecs(
          rather than on top of it.
 
          The hook needs to know, not just the stylesheet: hit testing has to
-         agree with paint order. See `behind` in lib/useDropField. */
+         agree with paint order. See `behind` in lib/useDropField.
+
+         SINCE 2026-12-11 THIS IS THE MIDDLE OF THREE LAYERS rather than
+         the back of two: still behind every clay and paper shape, exactly
+         as described above, but in front of the pencil drawings. See LINE
+         ART GOES BEHIND THE MARK in buildSpecs. `behind` is kept because
+         the rest of the file reads it as "is this the mark". */
       behind: true,
+      layer: 1,
       aspect: object ? object.width / object.height : 1,
       /* THE HERO ICON INVERTS TOO (2026-08-29). Noah: "on mobile and
        * desktop, the Valley Strong Hero Icon isn't turning white in dark
@@ -595,7 +632,7 @@ export default function ProjectHeader({
               /* Paint order, from the spec rather than from `heroIndex`, so
                  it cannot drift out of step with the hit testing the hook
                  does off the same flag. See `behind` in buildSpecs. */
-              zIndex: spec.behind ? 0 : 1,
+              zIndex: spec.layer ?? (spec.behind ? 0 : 2),
               // Nothing is visible until the physics has placed it; without
               // this every object paints for one frame at the arena's
               // top-left corner before the first step runs.
@@ -683,7 +720,12 @@ export default function ProjectHeader({
           top: `calc(var(--u) * ${
             phone ? PHONE_TITLE_TOP_UNITS : HEADER_INSET_UNITS
           } + var(--chrome-drop-compensate, 0px))`,
-          left: `calc(var(--u) * ${HEADER_INSET_UNITS})`,
+          /* With a floor that keeps the title's first letter clear of the
+             fixed C mark, which is a constant 30px of ink at every width
+             while this inset shrinks with the window. See
+             --header-title-left-floor in globals.css. Zero on a phone and
+             at 1520 and above, so only the widths that were crowding move. */
+          left: `max(calc(var(--u) * ${HEADER_INSET_UNITS}), var(--header-title-left-floor, 0px))`,
           right: `calc(var(--u) * ${HEADER_INSET_UNITS})`,
         }}
       >

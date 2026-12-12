@@ -526,6 +526,11 @@ export type DropSpec = {
    * in front when they meant the thing they can see.
    */
   behind?: boolean;
+  /** Which of the three paint layers this body belongs to: 0 back, 1
+   *  middle, 2 front. Defaults to `behind ? 0 : 2`, so a spec that only
+   *  sets `behind` keeps the two-layer behaviour it has always had. See
+   *  LINE ART GOES BEHIND THE MARK in ProjectHeader. */
+  layer?: number;
   /** Flip pure-black artwork to white in dark mode — see .invert-on-dark
    *  in globals.css. For the header's pencil-drawing icons. Physics-neutral:
    *  read only by the caller's own rendering, not by this hook. */
@@ -2154,12 +2159,19 @@ export function useDropField({
       return d <= radiusAt(b.shape.radius, deg - b.rot) * b.w;
     };
 
-    /** Body indices from frontmost to backmost, matching how they paint. */
+    /** Body indices from frontmost to backmost, matching how they paint.
+     *  Within a layer the later body is in front, which is document order;
+     *  between layers the higher z-index is. Hit testing has to agree with
+     *  paint order or a reader grabs something they cannot see. */
+    const paintLayer = (i: number) => {
+      const spec = bodies.current[i].spec;
+      return spec.layer ?? (spec.behind ? 0 : 2);
+    };
     const frontToBack = () => {
       const all = bodies.current.map((_, i) => i);
-      const front = all.filter((i) => !bodies.current[i].spec.behind).reverse();
-      const back = all.filter((i) => bodies.current[i].spec.behind).reverse();
-      return [...front, ...back];
+      return all
+        .slice()
+        .sort((a, b) => paintLayer(b) - paintLayer(a) || b - a);
     };
 
     const onDown = (e: PointerEvent) => {

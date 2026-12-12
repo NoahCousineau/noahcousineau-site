@@ -343,7 +343,11 @@ export default function FooterCLogo({
       aria-label="About me"
       draggable={false}
       onDragStart={(e) => e.preventDefault()}
-      className="absolute block select-none"
+      /* `js-footer-c` is the stylesheet's handle: a phone held sideways has
+         no room for both this and the fallen hand, and the landscape block
+         in globals.css stands it down on the footers that carry the hand —
+         the same rule the peeking head has followed since 2026-08-29. */
+      className="absolute block select-none js-footer-c"
       style={{
         left: `calc(var(--u) * ${loose ? LOOSE_CENTRE_X_UNITS : REST_CENTRE_X_UNITS})`,
         bottom: `calc(var(--u) * ${loose ? LOOSE_BOTTOM_UNITS : 0})`,

@@ -202,7 +202,10 @@ export function InViewVideo({
                ceiling so it cannot run away on a wide display either; the
                same idiom the section titles already use. Unchanged from about
                1320px up, where 16 units is already past the floor. */
-            fontSize: "clamp(0.6875rem, calc(var(--u) * 16), 1rem)",
+            /* The floor is a variable so the phone-landscape block in
+               globals.css can raise it — see "a phone on its side". */
+            fontSize:
+              "clamp(var(--badge-min, 0.6875rem), calc(var(--u) * 16), 1rem)",
             lineHeight: 1,
             backdropFilter: "blur(4px)",
           }}

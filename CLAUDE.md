@@ -904,3 +904,206 @@ repeating it: `--header-symbol-left` is `var(--grid-margin)`, and
 `phoneRowVars` and `.js-phone-wide` subtract it in `calc`. They used to be
 written out as literal 250s and -185s, which is the same duplicated-constant
 bug that put 15px of overflow into the document in August.
+
+## Every breakpoint here is a WIDTH, and a phone on its side is 844px wide
+
+2026-12-11, Noah: *"Let's also work more on mobile horizontal format... Make
+sure there's no conflicts or overlaps with imagery, the footer, and other
+elements. Resize any small text in horizontal mode to be slightly larger for
+mobile reading."*
+
+`useIsPhone` is `(max-width: 767px)` and every media query matches it, so a
+phone held sideways — 844×390 on a 14 Pro, 932×430 on a Pro Max — is served
+**the desktop composition inside 390px of height.** Measured on
+`/socal-earth` at 844×390 before the fix, with `qa/.footparts.mjs`: seven
+overlapping pairs in the footer. The wordmark was 131px tall, a third of the
+screen; `next project` sat on the `Social` heading; the hand covered
+linkedin, instagram and newsletter and ran 70px past the footer's bottom
+edge; the rolling C mark sat on the email address.
+
+**The two things that already read well sideways are the two whose `--u` is
+capped by HEIGHT** — the home hero (`min(100cqw / 1920, 100dvh / 1080)`) and
+the newsletter lockup. That is the whole diagnosis: `--u` is a pure width
+zoom, so a wide short window sizes a composition for a window that does not
+exist vertically. The footer now takes a cap through `--footer-u-cap`
+(inert by default: `var(--footer-u-cap, 100vmax)` inside a `min()`), and the
+project header's `--header-height` drops its `29rem` floor sideways.
+
+**The query is height and orientation, never width:**
+
+```css
+@media (orientation: landscape) and (max-height: 560px)
+   and (min-width: 568px) and (max-width: 1024px)
+```
+
+560 clears every phone in landscape (430 is the tallest phone short side) and
+sits under any tablet (an iPad is 768). The width bounds fence it to a phone:
+568 is the smallest landscape width any phone has (SE), so below it is a
+phone in portrait, which is already laid out for; 1024 is above the widest
+(956 on a 16 Pro Max) and below any desktop, so a desktop window dragged to
+1400×500 keeps the full six-column footer it has always had rather than
+having its `--u` quietly halved.
+
+**What the block sets, and why each one is a knob rather than a value.**
+Everything the footer draws is now reachable from the stylesheet because the
+component publishes a variable with the old value as its fallback — so
+desktop and portrait are provably untouched:
+
+| variable | in | default |
+|---|---|---|
+| `--footer-u-cap` | `Footer.tsx` artboard `--u` | `100vmax` (inert) |
+| `--footer-link-min` | `LINK_FONT` floor | `11px` |
+| `--footer-row-pitch-scale` | `PITCH()` | `1` |
+| `--footer-block-drop` | the block's `padding-top` | `0px` |
+| `--hand-lockup-w` / `--hand-lockup-inset` / `--hand-lockup-bottom` | `FallenHand` wrapper | centred, `min(75%, 420px)` |
+| `--hand-max-w` | `PHONE_HAND_W_CSS` cap | `240px` |
+| `--header-title-left-floor` | the title block's `left` | `0px` |
+
+**Raising the type floor grows the whole spread, which is the point.** Every
+length in THE SPREAD is a multiple of `LINK_FONT` (see that note), so 11 →
+13px moves the rows, rules, gaps and headings in proportion — the headings
+land at 20.3px off `relToType(28)` without being set anywhere. That is why
+`--footer-link-min` is the only type size the block names: the heading floor
+beside it only applies in the ≥1180 tier, which landscape can never reach.
+
+The one thing that then does not fit is six Work rows at desktop leading in
+390px, which is what `--footer-row-pitch-scale: 0.86` is for — tighter
+leading at the same size, which a wide short measure wants anyway.
+
+**The see-saw moves into the empty quarter.** Centred, its finger lands in
+`instagram`. The four columns are not the same length — Work has six rows,
+More Info two, Social three, Contact one — so everything right of Work below
+the third row is empty. Measured: Contact ends at y189, Social at y260, and
+the lockup needs y236 down. It goes to the right margin.
+
+**One focal point, not two**: `.site-footer:has(.js-hand-lockup) .js-footer-c`
+is hidden, the same call the peeking head has had since 2026-08-29. The
+home page's own description hand goes too — it lands with its fingertip on
+the window's bottom edge by design, and sideways there is no spot on that
+edge that is not a link.
+
+**Below 600 the footer is not the spread**, it is the phone's own 2×2
+(`FOOTER_STACK_MAX_WIDTH`), and three of the placements above — the
+wordmark's `margin-top`, the lockup's inset, `--footer-block-drop` — were
+measured against four columns across. They sit in a nested
+`@media (min-width: 600px)` rather than being retuned for a layout they were
+not drawn for. In practice that is one screen: **568×320**, an iPhone 5 or
+SE-1 on its side. The current SE is 667×320 and gets the spread like every
+other phone. Everything else in the block still applies there.
+
+**The captions came up too.** The footer's links were not the only small type
+sideways; `qa/.smalltype.mjs` walks the document and reports every rendered
+size under a threshold with the words set in it. At 844×390 it found three
+more floors that were set for a portrait phone and never checked here — the
+home grid's discipline line at **10px** (`--home-sub-min`), the newsletter
+band at **10.3px** (`--nl-band-min`) and the "click for sound" badge at
+**11px** (`--badge-min`). All three are 12px sideways, a step under the 13px
+links. `qa/.nowrap.mjs` is the check that goes with it: the discipline line
+is `whitespace-nowrap` inside a width measured off the longest string, so
+raising its floor could push it out of its own column without the page
+overflowing. It does not.
+
+**A bare custom property directly inside a media query is dropped.** Those
+three floors were first written as `--home-sub-min: 12px;` at the top level
+of the `@media` block, next to the rules — which is not valid CSS, is
+silently discarded, and left the measured sizes unchanged while the build
+reported success. They need a selector: `:root { ... }`. The tell was the
+built stylesheet coming back the same number of bytes.
+
+Result: **zero overlapping pairs on all ten routes at 844×390**, and at
+568×320, 667×320 and 932×430, by `qa/.footparts.mjs` — the instrument to
+re-run after any footer change. Portrait (390×844), the compact band
+(900×800) and desktop (1512×900) are unchanged.
+
+## The footer's height must be the LARGE viewport, not the dynamic one
+
+2026-12-11, Noah: *"the hand coming up on the bottom pages in mobile... this
+only happens when the bar at the bottom for chrome appears, but it pushes the
+hand up and then conflicts with the rest of the footer. Have it so the hand
+doesn't move up."*
+
+`.site-footer` was `height: 100dvh` on a phone. The **d** is the whole bug:
+`dvh` is the viewport as it is RIGHT NOW, and on a phone it changes by the
+height of the browser's bottom bar as that bar shows and hides. The link
+columns are laid out from the footer's top and so hold still; the head and
+the fallen hand are placed with `bottom:` against the box and so move with
+its bottom edge. Chrome's bar appearing took ~60px out of the height and
+lifted the hand that far into the link columns.
+
+`100lvh` is the viewport with the bar retracted and never changes. The
+footer is then taller than the screen by the bar's height while the bar is
+showing, which costs nothing — the hand already bleeds off the bottom edge
+on purpose (`PHONE_BOTTOM_UNITS`) and what goes under the bar is the wrist.
+
+`height: 100vh` is kept on the line above as the fallback: in every browser
+with a retracting toolbar `vh` is already the large viewport, so the two
+agree, and it covers anything that does not know `lvh`.
+
+**This cannot be reproduced in a headless browser.** `setViewportSize` is a
+window resize, which moves `lvh` and `dvh` together; only a real dynamic
+toolbar separates them. What is checkable is that the computed height
+resolves from `lvh` and that the hand's `bottom` is a constant.
+
+## Line art must not cut the mark — three paint layers, not two
+
+2026-12-11, Noah: *"I noticed some issues with drawings overlapping with the
+project icon animations, let's look into that."*
+
+The pile packs around the mark's OPENING frame and the mark then grows into
+its neighbours. That is the trade in "The pile packs around the mark it can
+see", and it cannot be had both ways while the pile is static — the hole at
+the opening frame and the overlap at the finished one are the same number.
+
+**What CAN be chosen is who is on top, and the right answer is not the same
+for every neighbour:**
+
+- a **clay or paper** cut-out in front of the mark reads as collage. It is
+  opaque, so the mark continues out the other side.
+- a **pencil** drawing in front of the mark does not. It is line art on
+  nothing: its strokes cut across the mark while the mark shows through the
+  gaps between them, so the reader sees a mark with scratches on it rather
+  than an object behind another one. Measured on `/more-work`, where the
+  drawn laptop and paint bucket sit across the ampersand's lower loop, and
+  on `/socal-earth`, where the drawn flower and the bird cross the sun.
+
+So `useDropField` takes a `layer` (0 back, 1 middle, 2 front; default
+`behind ? 0 : 2`, so a spec that only sets `behind` is unchanged), and
+`ProjectHeader` puts **drawings at the back, the mark in the middle, clay and
+paper in front.** `frontToBack()` sorts by layer then by index, so hit
+testing still agrees with paint order — `qa:objects` is the check, and it
+passes on all six.
+
+The cost, stated: a drawing can no longer stand in front of a clay shape
+either. That is the price of a single z-order, and in the six piles it reads
+as line art set behind the solids, which is where line art in a collage
+usually is.
+
+**Valley Strong's mark is itself line art** (`style: "draw"`), so a clay
+shape in front of it erases rather than layers. It was at the very back
+before this change and is now a layer forward, so it is strictly better —
+but if that page ever looks wrong, a drawn mark wants layer 3, not 1.
+
+## The fixed C mark is 30px of ink at EVERY width
+
+The home mark is `left: calc(100vw / 40)` at a size that does not scale — it
+is a control, not part of the composition. A project page's title does
+scale: its ink lands at 96 units, which is `0.05 × width`. So the gap between
+them is `0.025 × width − 30px`, and it **runs out at 1520px.** Measured on
+`/socal-earth` with `qa/.toptitle.mjs`, which reads the text run's own box
+rather than the padded link:
+
+| width | 768 | 1000 | 1199 | 1280 | 1512 | 1920 |
+|---|---|---|---|---|---|---|
+| gap, before | **−11** | **−5** | 0 | 2 | 8 | 18 |
+
+Negative is the mark inside the "s". The band's drop (`--chrome-drop-compensate`,
+2026-08-31) fixed the same collision vertically by moving the title down —
+but the chrome moves down with it, so what actually separates them is this,
+and it was never checked below the 1512 laptop the band was measured on.
+
+`--header-title-left-floor` is `calc(38px - 100vw / 240)` above 768 and `0`
+on a phone (where the mark sits out on the content margin instead). The
+title's `left` is `max(natural inset, floor)`, so the floor is below the
+natural value at 1520 and up and nothing moves on a wide screen. After: a
+clean 8px at 768, 844, 1000, 1199, 1280 and 1512, and 18px at 1920 — the
+same number the design already had.

@@ -303,6 +303,30 @@ html {
      left margin, between the fixed C mark and the page title. On a phone it
      moves out to the content margin — see the media query below. */
   --header-symbol-left: 106;
+  /* HOW FAR IN THE PROJECT TITLE HAS TO START so the fixed C mark clears
+     its first letter (2026-12-11).
+      
+     The mark is 30px of ink at EVERY width — `left: calc(100vw / 40)` in
+     HomeLink, at a size that does not scale, because it is a control and
+     not part of the composition. The title does scale: its ink lands at
+     96 units, which is 0.05 of the window. So the gap between them is
+     `0.025 * width - 30px`, and it runs out at 1520px: above that the
+     title clears the mark, below it the two close up and then overlap.
+     Measured on /socal-earth — a gap of 8px at 1512, 2px at 1280, 0 at
+     1199, and the mark 5px INTO the "s" at 1000, 9px at 844, 11px at 768.
+      
+     The band's drop (see --chrome-drop-compensate) fixed the same collision
+     vertically in 2026-08-31 by moving the title down — but the chrome
+     moves down with it, so what actually separates them is this, and it
+     was never checked below the laptop the band was measured on.
+      
+     The floor holds the 8px that 1512 has, at every width down to 768. It
+     is written so that it is BELOW the natural 40-unit inset at 1520 and
+     above, which is where the title already clears — so nothing moves on a
+     wide screen. The phone keeps 0: there the mark sits out on the content
+     margin (--header-symbol-left above) and the title starts below it, so
+     there is nothing to clear. */
+  --header-title-left-floor: 0px;
   /* HOW LONG A SECTION IS HELD before the next one starts sliding over it,
      as the blank surface under its last row. 150 units is 15.6% of the
      window on a 1902 desktop and 3.6% on a 390 phone — the same number,
@@ -809,6 +833,16 @@ html {
   }
 }
 
+/* See --header-title-left-floor at the root declaration. 38px is the
+   mark's own 30px of ink plus the 8px of air the desktop layout has;
+   100vw/240 is what the title's 96-unit inset has already gained over the
+   mark's 100vw/40 by the time it gets there. */
+@media (min-width: 768px) {
+  :root {
+    --header-title-left-floor: calc(38px - 100vw / 240);
+  }
+}
+
 @media (max-width: 767px) {
   :root {
     /* 2026-08-25: "please make sure that the 'C' and the toggle switch are
@@ -1030,11 +1064,205 @@ body {
      it one for free; `min-height` does not — so the artboard collapsed to
      its content and the head and the fallen hand, which are both placed with
      `bottom: <units>` against it, anchored to a much shorter box and rose up
-     into the links. An exact height puts them back where they were drawn. */
-  height: 100dvh;
+     into the links. An exact height puts them back where they were drawn.
+
+     AND THE LARGE VIEWPORT, NOT THE DYNAMIC ONE (2026-12-11). Noah: "the
+     hand coming up on the bottom pages in mobile... this only happens when
+     the bar at the bottom for chrome appears, but it pushes the hand up and
+     then conflicts with the rest of the footer. Have it so the hand doesn't
+     move up."
+
+     `dvh` is the CURRENT viewport, and on a phone it changes by the height
+     of the browser's bottom bar as that bar shows and hides. The links
+     inside the footer are laid out from its TOP and so hold still; the head
+     and the fallen hand are placed with `bottom:` against this box and so
+     move with its bottom edge. Chrome's bar appearing took 60-odd pixels
+     out of the height and lifted the hand that far into the link columns —
+     the fingertip ended up in `instagram` instead of on `next project`.
+
+     `lvh` is the viewport with the bar RETRACTED, which never changes. The
+     footer is then taller than the screen by the bar's height while the bar
+     is showing, which costs nothing: the hand already bleeds off the bottom
+     edge on purpose (PHONE_BOTTOM_UNITS in FallenHand.tsx) and what is
+     under the bar is the wrist. Nothing on screen moves.
+
+     The plain `vh` line below it is the fallback. In every browser with a
+     retracting toolbar `vh` is already the large viewport, so the two agree
+     — it is there for anything that does not know `lvh` at all. */
+  height: 100vh;
+  height: 100lvh;
 }
 .site-footer-spacer {
   display: none;
+}
+
+/* ───────────────────────── A PHONE ON ITS SIDE ─────────────────────────
+ *
+ * 2026-12-11. Noah: "Let's also work more on mobile horizontal format.
+ * I'm attaching a screenshot that shows how the finger conflicts with the
+ * footer in horizontal. Let's remove this. Make sure there's no conflicts
+ * or overlaps with imagery, the footer, and other elements. Resize any
+ * small text in horizontal mode to be slightly larger for mobile reading."
+ *
+ * EVERY BREAKPOINT ON THIS SITE IS A WIDTH, and a phone on its side is
+ * 844px wide — so it is served the desktop composition inside 390px of
+ * height. Measured on /socal-earth at 844x390 before this block: seven
+ * overlapping pairs. The wordmark was 131px tall, a third of the screen;
+ * "next project" sat on the "Social" heading; the hand covered linkedin,
+ * instagram and newsletter and ran 70px past the footer's bottom edge; and
+ * the rolling C mark sat on the email address.
+ *
+ * None of that is a bug in any one piece. It is one composition designed
+ * for a window with height, drawn in a window with none. The two parts of
+ * the site that already read well sideways — the home hero and the
+ * newsletter lockup — are exactly the two whose `--u` is capped by HEIGHT
+ * as well as width, and this block gives the footer and the project
+ * header the same treatment.
+ *
+ * THE QUERY IS HEIGHT AND ORIENTATION FIRST, because width is the thing
+ * that cannot tell these screens apart. 560px of height clears every phone
+ * in landscape (430 is the tallest phone short side) and sits well under
+ * any tablet (an iPad is 768 on its short side).
+ *
+ * The two WIDTH bounds fence it to a phone and nothing else. The lower one
+ * keeps it off a phone in PORTRAIT, which is already laid out for and must
+ * not be touched: 568 is the smallest landscape width any phone has
+ * (iPhone SE). The upper one keeps it off a DESKTOP window that happens to
+ * be short — 1400x500 is a real thing to drag a window to, it gets the
+ * full six-column footer rather than the spread, and quietly halving its
+ * `--u` and moving its hand to the right margin would be a surprise. 1024
+ * is above the widest phone in landscape (956 on a 16 Pro Max) and below
+ * any desktop worth the name. A short desktop window clips its footer the
+ * way it always has; that is a separate question from this one.
+ */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 568px) and (max-width: 1024px) {
+  .site-footer {
+    /* THE BLOCK GETS ITS OWN ROOM rather than being clipped into the
+       screen. The footer is the last thing on the page, so being taller
+       than the viewport costs a few degrees of scroll and nothing else —
+       and the alternative is shrinking type that Noah has just asked to
+       make bigger. Still at least a full screen, so it never ends above
+       the fold. A DEFINITE height, not a minimum: the artboard inside is
+       `h-full` and a percentage height needs a definite parent (see the
+       note above). */
+    height: max(100lvh, 32rem);
+    /* The unit that the wordmark, the hand and the C mark are drawn in,
+       capped by the height it actually has. 1500 rather than the 1080 the
+       hero uses: the footer's own composition is 1080 units of links above
+       a band of scenery, and at 1080 the wordmark still filled a third of
+       the screen. See `--footer-u-cap` in Footer.tsx. */
+    --footer-u-cap: calc(100lvh / 1500);
+    /* 11 -> 13. This is the ONLY type size the landscape footer sets:
+       everything in THE SPREAD is a multiple of the link size, so the
+       headings come with it (28/17.9 x 13 = 20.3px) along with the rows,
+       the rules and the gaps. */
+    --footer-link-min: 13px;
+    /* Six Work rows at desktop leading, with the type one size up, run
+       past the foot of a 390px screen. Tighter leading at the same size —
+       what a wide, short measure wants anyway. See PITCH in Footer.tsx. */
+    --footer-row-pitch-scale: 0.86;
+  }
+
+  /* The wordmark is the one piece sized straight off the artboard width,
+     and the piece that was eating the screen. Capped by its HEIGHT, with
+     the width left to follow, so it keeps its own proportions and its left
+     edge stays on the grid. */
+  .footer-wordmark {
+    width: auto;
+    max-height: 3.4rem;
+  }
+
+  /* THE SEE-SAW MOVES INTO THE EMPTY QUARTER. Centred, it stands in the
+     middle of the four link columns and its finger lands in `instagram`.
+     But those columns are not the same length — Work has six rows and runs
+     to the foot of the screen, while More Info has two, Social three and
+     Contact one, so everything right of Work below the third row is empty.
+     Measured at 844x390: Contact ends at y189, Social at y260, and the
+     lockup needs y236 down. It goes there, against the right margin,
+     which is also where a thumb is while the phone is held sideways.
+
+     `--hand-lockup-w` carries the plank's rule length and `--hand-max-w`
+     the hand itself; both have to come down together or the line stops
+     ending where the words do. See FallenHand.tsx. */
+  .js-hand-lockup {
+    --hand-max-w: 120px;
+  }
+
+  /* BELOW 600 THE FOOTER IS NOT THE SPREAD — it is the phone's own 2x2
+     (FOOTER_STACK_MAX_WIDTH), one column of links either side, and the
+     three placements below were measured against four columns across. In
+     practice that is one screen: 568x320, the iPhone 5/SE-1 on its side.
+     Everything above still applies there — the type floors, the unit cap,
+     the taller box, the C and the description hand standing down — and
+     these three stay out of it rather than being retuned for a layout
+     they were not drawn for. The current SE is 667x320 and gets the
+     spread like every other phone. */
+  @media (min-width: 600px) {
+    .footer-wordmark {
+      /* Inside its own slot, so the link rows below do not move with it —
+         their y is computed from the slot, not from the picture. */
+      margin-top: 34px;
+    }
+    .js-hand-lockup {
+      --hand-lockup-w: min(26%, 210px);
+      --hand-lockup-bottom: 0px;
+      /* Left auto, right at the margin: the lockup hangs off the
+         right-hand edge rather than being centred between the columns. */
+      --hand-lockup-inset: auto 2.5rem;
+    }
+    /* Clears the fixed C mark, which at this size lands inside the
+       wordmark's own "C" instead of beside it. Measured at 844x390: the
+       mark's box ends at y82 and the wordmark used to start at y36. */
+    :root {
+      --footer-block-drop: 16px;
+    }
+  }
+
+  /* ONE FOCAL POINT, NOT TWO. A footer that carries the fallen hand has no
+     room for the rolling C as well — the same call the peeking head has
+     had since 2026-08-29, "make sure the head or the hand isn't so large
+     that it conflicts with the footer content". Pages without a next
+     project keep their C; there is nothing for it to collide with. */
+  .site-footer:has(.js-hand-lockup) .js-footer-c {
+    display: none;
+  }
+
+  /* THE HOME PAGE'S OWN POINTING HAND STANDS DOWN TOO.
+     It belongs to the description section, where it drops in like an
+     arrow and lands with its fingertip on the bottom edge of the window
+     (2026-09-02: "The bottom of the hand image should always be just
+     touching the very bottom of the browser window"). At the end of the
+     home page that landing coincides with the footer — on a desktop it
+     falls in the black space left of the C mark and reads as part of the
+     scene, but sideways on a phone the four link columns run to within
+     30px of the foot of the screen and the hand sits across `instagram`
+     and `newsletter`. There is no spot at the window's bottom edge for a
+     173px hand on a 390px screen, so in this one orientation it goes.
+     Portrait, tablets and desktops are untouched. */
+  .js-desc-hand-drop {
+    display: none;
+  }
+
+  /* THE CAPTIONS COME UP TOO. Noah asked for small text to be "slightly
+     larger for mobile reading", and the footer's links were not the only
+     small type sideways — `qa/.smalltype.mjs` found three more under 13px
+     at 844x390, each with a floor of its own that was set for a portrait
+     phone and never checked here: the home grid's discipline line at
+     10px, the newsletter band at 10.3px, and the "click for sound" badge
+     at 11px. 12px for all three: a step under the 13px links, which is
+     the hierarchy they already have. */
+  :root {
+    --home-sub-min: 12px;
+    --nl-band-min: 12px;
+    --badge-min: 12px;
+
+    /* The project header is `max(94.4dvh, 29rem)` — a floor of 464px,
+       which on a 390px screen puts the rule the objects land on below the
+       fold and cuts the pile in half at the bottom edge. Sideways the
+       screen IS the floor: one viewport exactly, so the pile lands on the
+       bottom edge the way it does on a phone held upright. */
+    --header-height: 100lvh;
+  }
 }
 @media (min-width: 768px) {
   .site-footer {
@@ -1359,7 +1587,9 @@ body {
   justify-content: center;
   text-align: center;
   font-family: var(--font-serif);
-  font-size: var(--nl-band-fs);
+  /* With a floor the phone-landscape block can raise — see "a phone on
+     its side". Zero by default, so `max` picks the measured size. */
+  font-size: max(var(--nl-band-min, 0px), var(--nl-band-fs));
   /* Keeps the line clear of the arrows whatever the face measures — without
      it the text ran under both of them. */
   padding-inline: var(--nl-band-inset);

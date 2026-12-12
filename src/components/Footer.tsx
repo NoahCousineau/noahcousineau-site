@@ -299,7 +299,15 @@ const HEADING_FONT = 28;
    The artboard unit is a linear zoom, so a 17.9u label is 17.9px at the 1920
    artboard and 7px in a 750 window; the floor is what keeps it readable on a
    narrow one. Unchanged from what the desktop columns have always used. */
-const LINK_FONT = uFontMin(17.9, 11);
+/* THE FLOOR IS A VARIABLE (2026-12-11). Noah: "Resize any small text in
+   horizontal mode to be slightly larger for mobile reading."
+
+   Every length in THE SPREAD is a multiple of this one size (see the note
+   below), so raising the floor raises the row pitch, the rules, the gap
+   under the wordmark and the headings with it, in proportion — the block
+   grows as a block rather than as type inside a grid that stayed put. The
+   default is the 11px the floor has always been. */
+const LINK_FONT = `max(var(--footer-link-min, 11px), ${uFont(17.9)})`;
 
 /* A COMPRESSED WINDOW IS NOT A PHONE (2026-11-10). Noah, on a ~640px window:
    "It gets a little awkward when I have to compress the browser window...
@@ -379,12 +387,21 @@ const spreadX = (i: number) =>
    clear the theme toggle) and the block has to follow it there. */
 const spreadHeadY = (logoY: number) =>
   `calc(var(--u) * ${logoY + WORDMARK_H} + ${relToType(WORDMARK_GAP)})`;
+/* THE ROW RHYTHM HAS ITS OWN LEVER (2026-12-11). The pitch is a multiple
+   of the link size like everything else here, which is right at every
+   width — but sideways on a phone the type went UP (Noah asked for it)
+   while the height stayed at 390px, and six Work rows at desktop leading
+   then ran past the foot of the screen. The scale tightens the leading
+   WITHOUT touching the type, which is the typographic answer to a wide,
+   short measure anyway. 1 everywhere but in the phone-landscape block. */
+const PITCH = (n: number) =>
+  `calc(${relToType(n * ROW_PITCH)} * var(--footer-row-pitch-scale, 1))`;
 const spreadRowY = (logoY: number, n: number) =>
-  `calc(${spreadHeadY(logoY)} + ${relToType(HEADING_DROP + n * ROW_PITCH)})`;
+  `calc(${spreadHeadY(logoY)} + ${relToType(HEADING_DROP)} + ${PITCH(n)})`;
 const spreadRuleY = (logoY: number, n: number) =>
   `calc(${spreadHeadY(logoY)} + ${relToType(
-    HEADING_DROP + n * ROW_PITCH + (ROW1_RULE_Y - ROW1_TEXT_Y)
-  )})`;
+    HEADING_DROP + (ROW1_RULE_Y - ROW1_TEXT_Y)
+  )} + ${PITCH(n)})`;
 
 /* LINK BLOCK (2026-08-20, per Noah: "Move the Cousineau logo up more so it
  * sits just below the top of the browser. Move all the links upwards with
@@ -550,7 +567,22 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
       <div
         ref={artboardRef}
         className="artboard relative mx-auto w-full h-full"
-        style={{ containerType: "inline-size", ["--u" as string]: "calc(100cqw / 1920)" }}
+        /* A UNIT THE STYLESHEET CAN CAP BY HEIGHT (2026-12-11). Noah, on a
+           phone held sideways: "Make sure there's no conflicts or overlaps
+           with imagery, the footer, and other elements."
+
+           `--u` is a pure width zoom, so on a screen that is wide and short
+           the wordmark, the hand and the C mark are all sized for a window
+           that does not exist vertically and pile into the link columns.
+           The default here is deliberately larger than any real viewport,
+           so `min` always picks the width term and nothing changes; the
+           phone-landscape block in globals.css is the one place that sets
+           the cap. Same idiom as the home hero's `--u`. */
+        style={{
+          containerType: "inline-size",
+          ["--u" as string]:
+            "min(calc(100cqw / 1920), var(--footer-u-cap, 100vmax))",
+        }}
       >
         {/* Scenery at the bottom edge; pointer-events off so it can never
             steal a click from the link columns above it. */}
@@ -647,7 +679,16 @@ export default function Footer({ nextProjectHref }: { nextProjectHref?: string }
             it is, so the composition keeps its top and bottom anchors and
             only the gap between them changes. Outside the band the variable
             is undefined and the fallback is 0. */}
-        <div style={{ paddingTop: "var(--chrome-drop-compensate, 0px)" }}>
+        {/* `--footer-block-drop` is the phone-landscape block's own nudge,
+            on top of the band's chrome correction: sideways the wordmark
+            is small enough that the fixed C mark lands inside its "C"
+            rather than beside it. Zero everywhere else. */}
+        <div
+          style={{
+            paddingTop:
+              "calc(var(--chrome-drop-compensate, 0px) + var(--footer-block-drop, 0px))",
+          }}
+        >
         {/* Taller on a phone: six stacked link rows instead of two, plus
             the wordmark above them. PHONE_TOP_Y + 6 rows + a rule. */}
         <Stage heightUnits={phone ? PHONE_TOP_Y + PHONE_ROW_H * 6 + 120 : STAGE_HEIGHT}>
