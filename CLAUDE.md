@@ -1196,3 +1196,76 @@ it catches. Measured on the built page, 300ms apart: `1 → 1 → 1 → 2 → 2 
 
 The rule still holds for the rest — 16% of the finished flame at 33px is
 5px of ink — which is why this is a per-object call and not a change to it.
+
+## `role="img"` does not stop Chrome spelling an SVG out
+
+The home page's wordmark is `HeroLockup` — Noah's hand-kerned SVG, one
+`<tspan>` per letter, because CSS `letter-spacing` cannot reproduce that
+kerning. It already carried the textbook treatment:
+
+```tsx
+<svg role="img" aria-label="noah cousineau graphic design">
+```
+
+`role="img"` is a leaf role: a browser is supposed to prune the element's
+descendants from the accessibility tree and expose the label alone.
+**Chrome does not do this for SVG descendant text.** Read out of Chrome's
+own full AX tree (`Accessibility.getFullAXTree` over CDP), the home page
+exposed the label AND twenty-six separate `StaticText` nodes:
+
+```
+single-char nodes by role: {"StaticText":26,"InlineTextBox":26}
+announced: "noahgraphicdesigncousineau"
+```
+
+So a screen reader said the name correctly, then spelled it out — and in
+the wrong order, because the DOM interleaves the "graphic design" label
+between "noah" and "cousineau". `aria-hidden` on the three `<text>`
+elements prunes the glyphs and leaves the label. After: `{}` — not one
+single-character node left.
+
+### Tell `StaticText` from `InlineTextBox` before believing a count
+
+The same dump showed sixteen single-character nodes on `/about`, spelling
+`"DOWNLOADMYRÉSUMÉ"`. **Those were not a bug.** They were all role
+`InlineTextBox` — Chrome's own per-glyph layout node, which sits *below*
+the text node and which no screen reader reads. `/about`'s arc exposes one
+`link: "DOWNLOAD MY RÉSUMÉ"`, which is correct, and `ArcShimmer` already
+`aria-hidden`s its glyph copies.
+
+`getFullAXTree` returns these internal nodes. Counting them invents
+problems that no reader ever meets, and the only way to tell the real
+defect from the noise is the `role` field:
+
+| role | below a text node | announced | action |
+|---|---|---|---|
+| `StaticText` | no | **yes** | a per-letter one is a real bug |
+| `InlineTextBox` | yes | no | ignore it |
+
+A DOM walk cannot tell them apart either — it ignores ARIA entirely, so it
+reports the letters on both pages and the lockup's own label on neither.
+Go to the AX tree, and read the role.
+
+## Two pages had no heading at all
+
+Measured the same way: `/work` and every project page expose a level-1
+heading, and `/` and `/about` exposed **none**. The site's front door had
+no document outline, for a reader or a crawler.
+
+Neither needed new text, because both already had a visible headline that
+was simply not marked as one:
+
+* `/` — the wordmark. It becomes the heading (`<h1 className="m-0">`
+  around `HeroLockup` in `Hero.tsx`) rather than gaining a hidden second
+  copy, so the name is announced once, as a heading.
+* `/about` — `about me` was a plain `<div>`; it is now an `<h1>`, the same
+  way `ProjectIdBox.tsx` makes a project title one.
+
+`m-0` on both. Tailwind's preflight already zeroes heading margins, so it
+is belt-and-braces — but verify rather than assume: the lockup's box and
+the about title's box and computed `font-size` are **identical to the
+pixel** at 390, 768, 1512 and 1920 against the previous build.
+
+A `<div>` that is visibly the page's headline is the usual cause of a
+missing `h1`. Prefer promoting it to an `sr-only` heading: an `sr-only`
+copy beside a `role="img"` label gets the name announced twice.

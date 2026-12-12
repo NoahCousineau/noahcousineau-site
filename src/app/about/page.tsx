@@ -253,8 +253,11 @@ export default function About() {
             right: `calc(var(--u) * ${HEADER_INSET_UNITS})`,
           }}
         >
-          <div
-            className="lowercase w-full"
+          <h1
+            /* THE PAGE'S H1 (2026-12-12). This is the about page's title and
+               was a plain <div>, so /about exposed no heading at all. `m-0`
+               keeps the box exactly where it was. */
+            className="lowercase w-full m-0"
             style={{
               padding: "calc(var(--u) * 20) calc(var(--u) * 56)",
               fontFamily: "var(--font-sans)",
@@ -265,7 +268,7 @@ export default function About() {
             }}
           >
             about me
-          </div>
+          </h1>
         </div>
       </section>
 

@@ -130,7 +130,19 @@ export default function Hero() {
           never bleed off-screen; aspect ratio locked to the source SVG.
           Sized ~15% smaller per feedback. */}
       <Place x={L.lockupX + (phone ? 0 : L.shiftX)} y={L.lockupY} w={L.lockupW} className="z-10">
-        <HeroLockup />
+        {/* THE HOME PAGE'S H1 (2026-12-12). Measured in Chrome's
+            accessibility tree, /work and every project page expose a
+            level-1 heading and this page exposed NONE — the site's front
+            door had no document outline at all, for a screen reader or a
+            crawler. The wordmark IS the headline, so it becomes the
+            heading rather than gaining a hidden second copy of itself.
+            `m-0` is belt-and-braces: Tailwind's preflight already zeroes
+            heading margins, and the svg sizes itself to this box, so the
+            lockup does not move by a pixel. Verified: unchanged at
+            390/768/1512/1920. */}
+        <h1 className="m-0">
+          <HeroLockup />
+        </h1>
       </Place>
     </Stage>
     </div>

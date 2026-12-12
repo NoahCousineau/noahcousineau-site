@@ -6,6 +6,22 @@
  * type like this reliably. viewBox is the SVG's native 713.29 x 288.01;
  * callers size it via a wrapping element (width 100%, height auto) so it
  * scales as one unit instead of being rebuilt from separate lines.
+ *
+ * WHY EVERY <text> IS aria-hidden (2026-12-12). `role="img"` plus
+ * `aria-label` below is supposed to make this svg a leaf, so that a reader
+ * hears the label and nothing else. Chrome does NOT prune an SVG's
+ * descendant text. Measured in Chrome's own full accessibility tree, the
+ * home page exposed the label AND 26 separate StaticText nodes — "n", "o",
+ * "a", "h", "g", "r", ... — so the site's name was announced correctly and
+ * then spelled out, in the wrong order, because the DOM puts the "graphic
+ * design" line between "noah" and "cousineau". aria-hidden on the three
+ * <text> elements prunes the glyphs and leaves the label. After: not one
+ * single-character node.
+ *
+ * The 26 InlineTextBox nodes sitting beside them in that dump are Chrome's
+ * own per-glyph layout nodes, which live BELOW a text node and which no
+ * screen reader reads. They were never the bug — see the table in
+ * CLAUDE.md before trusting any per-letter count from an AX dump.
  */
 export default function HeroLockup({ className = "" }: { className?: string }) {
   return (
@@ -20,6 +36,8 @@ export default function HeroLockup({ className = "" }: { className?: string }) {
       aria-label="noah cousineau graphic design"
     >
       <text
+        /* aria-hidden: see the note above. */
+        aria-hidden
         transform="translate(0 129.85)"
         style={{ fontFamily: "var(--font-sans)", fontSize: "152.23px" }}
       >
@@ -29,6 +47,8 @@ export default function HeroLockup({ className = "" }: { className?: string }) {
         <tspan x="228.88" y="0">h</tspan>
       </text>
       <text
+        /* aria-hidden: see the note above. */
+        aria-hidden
         transform="translate(7.22 273.37)"
         style={{ fontFamily: "var(--font-serif)", fontSize: "59.02px", fontStyle: "italic" }}
       >
@@ -47,6 +67,8 @@ export default function HeroLockup({ className = "" }: { className?: string }) {
         <tspan x="323.2" y="0">n</tspan>
       </text>
       <text
+        /* aria-hidden: see the note above. */
+        aria-hidden
         transform="translate(75.51 214.77)"
         style={{ fontFamily: "var(--font-sans)", fontSize: "152.23px" }}
       >
