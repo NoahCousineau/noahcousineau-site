@@ -30,8 +30,35 @@
  */
 
 export type FrameAnimation = {
-  /** Frame image paths, in order, starting at frame 1. */
+  /** Frame image paths, in order, starting at frame 1. Each is the WHOLE
+   *  drawing as it stood at that stage. The physics outline is built from
+   *  these (see `setShape` in ProjectHeader) and so is the still mark. */
   frames: string[];
+  /**
+   * What to PAINT, when that is not `frames`. Same length, same order: the
+   * ink each stage ADDS, on transparent ground, so the stack of them is the
+   * finished drawing.
+   *
+   * 2026-12-12, Noah: "Do not retrace lines. Make each line only appear
+   * once."
+   *
+   * Only a drawn object needs this, and only because its frames are seven
+   * separate PHOTOGRAPHS of one drawing. The drawing moved between shots —
+   * measured, the ink present in one frame and gone from the next runs to
+   * 4720 pixels, and by the fifth frame the box it sits in spans the whole
+   * picture. ObjectFrames stacks a drawn object's frames, so a finished
+   * frame covers the one below it whole, including its own shifted copy of
+   * every line already on screen: the line is laid down again, a few pixels
+   * over, once per frame. That is the retrace, and no tuning of the sweep
+   * reaches it, because the sweep is a clip and the lines underneath are
+   * being repainted.
+   *
+   * With layers, nothing repaints: a line keeps the pixels it was first
+   * drawn with. Built by tools/valley-strong-layers.mjs, which explains how
+   * the registration jitter is told apart from a genuinely new stroke.
+   * Verified: 0 pixels of any layer land on ink an earlier layer drew.
+   */
+  layers?: string[];
   /** Intrinsic size of every (registered, identically sized) frame. */
   width: number;
   height: number;
@@ -174,6 +201,16 @@ export type FrameAnimation = {
    *
    * The PAGE HEADER is untouched by this and still plays every frame from
    * `baseFrame`: at 367px the dot is a sun rising, not a speck.
+   *
+   * AND THE FLAME IS OUT OF IT (2026-12-12). Noah, with a screenshot of the
+   * Cultural Olympiad bar: "Make sure this starts with the first/smallest
+   * flame frame. Right now it's starting at a middle frame." The 60% rule
+   * above is a default, not a finding — it was derived from one reading of
+   * "start it past the tiny frames", and the flame is the object he has
+   * now looked at and decided otherwise about. It opens at 1 and climbs,
+   * which for a flame is the whole point: it catches. The rule still holds
+   * for the rest, and 16% of the finished flame at 33px is 5px of ink,
+   * which is why this is a per-object call rather than a change to it.
    */
   barFrame?: number;
 };
@@ -247,18 +284,26 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     frames: [1, 2, 3, 4, 5, 6, 7].map(
       (n) => `/assets/home/project-animations/valley-strong/${n}.webp`
     ),
+    /* ONE LINE, ONCE — see `layers`. The figure is layer 1 and the six
+       strokes of the house are laid around it, each on fresh ground. */
+    layers: [1, 2, 3, 4, 5, 6, 7].map(
+      (n) => `/assets/home/project-animations/valley-strong/layers/${n}.webp`
+    ),
     width: 700,
     height: 496,
     heightFraction: 0.315,
     heroFrame: 7,
     style: "draw",
-    /* OPENS WITH THE GROUND ALREADY UNDER THE FIGURE — see `baseFrame`.
-       Frames 1 and 2 are therefore both on screen from the first moment of
-       the loop, and the floor's own stroke below is never played. It is
-       left in place rather than deleted: it is the measurement of where
-       that stroke starts, and it comes back the moment anyone sets
-       `baseFrame` to 1. */
-    baseFrame: 2,
+    /* THE FIGURE IS THE ORIGIN (2026-12-12). Noah: "Remember that the
+       stick figure is the origin and the house needs to be quickly
+       sketched around him."
+
+       This was 2 — the loop opened with the floor already under him and
+       that stroke was never played, a hedge from when the first frames
+       were thought too sparse to show. Read against what he has now said,
+       it was backwards: the figure alone IS the opening image, and the
+       floor is the first of the six lines drawn around him. */
+    baseFrame: 1,
     /* THE PEN TRAVELS ALONG THE LINE (2026-11-27). Noah: "The valley
        strong icon still doesn't feel like it's being drawn. Rather it looks
        like frames morphing into one another. A while ago we had the icon
@@ -274,28 +319,30 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
        direction `dir`. Nothing ahead of the edge is on screen, so the line
        arrives end to end the way it was drawn.
 
-       BOTH NUMBERS ARE MEASURED, not eyeballed. For each frame the ink it
-       ADDS was isolated from the frame before it — discounting the pixels
-       that only thicken a line already there, which is anti-aliasing and
-       not a new stroke — and the direction is from the stroke's start to
-       that ink's centroid, the length the furthest it reaches along it:
+       BOTH NUMBERS ARE MEASURED, not eyeballed, and RE-MEASURED on
+       2026-12-12 off the layers rather than the raw frames. The old pair
+       was taken from a plain frame-to-frame difference, so the
+       registration jitter was inside it — which is how the left roof came
+       to claim 445px of travel when its own ink spans 322, and the smile
+       240px when it is a 59px curl on the figure's face. Each is now the
+       far end of that stroke's OWN ink from where the stroke starts:
 
-           floor        2.5deg   392px      left roof   -16.9deg   445px
-           left wall  -84.7deg   292px      right roof   26.8deg   353px
-           right wall -91.9deg   261px      smile       -50.9deg   240px
+           floor        1.9deg   392px      left roof   -21.9deg   322px
+           left wall  -86.7deg   292px      right roof   23.7deg   346px
+           right wall -88.2deg   261px      smile       -57.4deg    59px
 
        which is the floor left to right, both walls bottom to top, the left
-       roof up from its eave, the right roof down from the peak, and the
-       smile last. `r` is kept: it is what a sweep falls back to if `dir`
-       is ever missing, and it is the measurement the old reveal used. */
+       roof up from its eave to the peak, the right roof down from the peak
+       to its own eave, and the smile last. `r` is kept: it is what a sweep
+       falls back to if `dir` is ever missing. */
     strokes: [
       null,
-      { x: 141, y: 436, r: 400, dir: 2.5, len: 392 },
-      { x: 128, y: 437, r: 300, dir: -84.7, len: 292 },
-      { x: 518, y: 428, r: 269, dir: -91.9, len: 261 },
-      { x: 44, y: 167, r: 330, dir: -16.9, len: 445 },
-      { x: 344, y: 40, r: 353, dir: 26.8, len: 353 },
-      { x: 330, y: 233, r: 67, dir: -50.9, len: 240 },
+      { x: 141, y: 436, r: 392, dir: 1.9, len: 392 },
+      { x: 128, y: 437, r: 292, dir: -86.7, len: 292 },
+      { x: 518, y: 428, r: 261, dir: -88.2, len: 261 },
+      { x: 44, y: 167, r: 322, dir: -21.9, len: 322 },
+      { x: 344, y: 40, r: 346, dir: 23.7, len: 346 },
+      { x: 330, y: 233, r: 59, dir: -57.4, len: 59 },
     ],
   },
   "sprouts-farmers-market": {
@@ -337,7 +384,9 @@ export const PROJECT_OBJECTS: Record<string, ProjectObject> = {
     height: 931,
     heightFraction: 0.428,
     heroFrame: 5,
-    barFrame: 3,
+    /* Opens on the smallest frame and catches, per Noah on 2026-12-12 —
+       see "AND THE FLAME IS OUT OF IT" on `barFrame`. */
+    barFrame: 1,
     flourish: "flicker",
     inkBottom: [881, 881, 881, 881, 881],
     // Catches fast, like a flame does — Noah: "speed up the flame of the

@@ -1107,3 +1107,92 @@ title's `left` is `max(natural inset, floor)`, so the floor is below the
 natural value at 1520 and up and nothing moves on a wide screen. After: a
 clean 8px at 768, 844, 1000, 1199, 1280 and 1512, and 18px at 1920 — the
 same number the design already had.
+
+## Seven photographs of one drawing are not seven frames of an animation
+
+2026-12-12, Noah: *"Remember that the stick figure is the origin and the
+house needs to be quickly sketched around him. Do not retrace lines. Make
+each line only appear once."*
+
+Valley Strong's mark is seven photographs of one pencil drawing as it was
+made. The drawing was not clamped down between shots, so every line wobbles
+a few pixels per frame. Measured — ink present in frame N−1 and gone from
+frame N:
+
+| frame | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|
+| ink that moved | 495 | 864 | 2061 | **4720** | 3670 | 3176 |
+
+By frame 5 the box that ink sits in spans the whole picture.
+
+**`ObjectFrames` stacks a drawn object's frames** (`opacity: i <= shown`),
+so when frame N finishes revealing it covers frame N−1 whole — including
+N's own, shifted copy of every line already on screen. The line is laid
+down, then laid down again a few pixels over, five more times. That is the
+retrace, and **no amount of tuning the sweep reaches it**: the sweep is a
+`clip-path`, and the lines underneath it are being repainted.
+
+**The fix is `layers`** — a second set of images, same length and order,
+holding only the ink each stage ADDS, on transparent ground. The stack of
+them is the finished drawing, and a line keeps the pixels it was first
+drawn with. `frames` stays exactly as it was: it is still what `setShape`
+decodes for the physics outline and what the still mark uses. One line in
+the renderer picks between them:
+
+```ts
+const painted = object.layers ?? frames;
+```
+
+**The dilation is the whole trick** (`tools/valley-strong-layers.mjs`). A
+plain frame difference calls a wobbled line new ink, which is the retrace
+again. Frame N−1's mask is grown by `JITTER_PX` first, so a line that only
+moved is still "already there". The radius was chosen by measurement — the
+smallest at which every frame's new ink is ONE stroke:
+
+```
+r=0   f4 [121,142-539,458]   the whole picture: jitter everywhere
+r=3   f4 [121,167-539,443]   still a stray at the left wall
+r=6   f4 [516,167-539,429]   the right wall, and nothing else
+```
+
+Verified: **0 pixels of any layer land on ink an earlier layer drew**, down
+from ~14000. The seven layers are 33KB together against 214KB for the seven
+full frames, which is why a drawn object now asks for all of them with
+`priority` — its layers accumulate, so one arriving late is a line popping
+in rather than being drawn.
+
+**The sweeps were re-measured off the layers.** The old `dir`/`len` came
+from the raw difference, so the jitter was inside them: the left roof
+claimed 445px of travel where its own ink spans 322, and the smile 240px
+where it is a 59px curl on the figure's face.
+
+**The figure is the origin.** `baseFrame` was 2 — the loop opened with the
+floor already under him and that stroke was never played, a hedge from when
+the first frames were thought too sparse to show. Against what Noah has now
+said that was backwards: the figure alone is the opening image and the
+floor is the first of six lines drawn around him. And the pen went from
+380px/s to **900px/s** with the lift cut from 260ms to 110ms, so the house
+arrives in about 2.5 seconds rather than 5.2 — "quickly sketched". All four
+pen constants are read only when an object has `strokes`, and Valley Strong
+is the only one that does, so they are its dial and nothing else's.
+
+`qa/.sketch.mjs` is the instrument: it shoots the mark at a fixed cadence
+and lays the shots in a strip, so "does each line appear once, in order" is
+answered by looking.
+
+## The 60% bar rule is a default, and the flame is out of it
+
+2026-12-12, Noah, with a screenshot of the Cultural Olympiad bar: *"Make
+sure this starts with the first/smallest flame frame. Right now it's
+starting at a middle frame."*
+
+`barFrame` opens the 33px bar mark past the stages that read as a speck at
+that size — the first frame at 60% or more of the finished mark, which for
+the flame was 3. That threshold came from one reading of "start it past the
+tiny frames", and the flame is the object he has now looked at and decided
+otherwise about. It opens at 1 and climbs, which for a flame is the point:
+it catches. Measured on the built page, 300ms apart: `1 → 1 → 1 → 2 → 2 →
+3 → 3 → 4 → 5`, then the flicker.
+
+The rule still holds for the rest — 16% of the finished flame at 33px is
+5px of ink — which is why this is a per-object call and not a change to it.

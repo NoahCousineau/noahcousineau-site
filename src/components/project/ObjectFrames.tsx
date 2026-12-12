@@ -73,15 +73,23 @@ import { firstGroundedFrame, hullsFor } from "@/lib/frameGround";
  * home grid never did that: it timed each stroke by its own length and
  * left only a pen-lift between. Same constants, same reason.
  *
- * For Valley Strong's six strokes (radii 400, 300, 269, 330, 353, 67 in
- * canvas pixels) that is 1053, 789, 708, 868, 929 and 330ms — the floor and
- * the walls taking a beat, the smile a third of one.
+ * QUICKLY (2026-12-12). Noah: "the house needs to be quickly sketched
+ * around him." At 380px/s the six lines took 5.2 seconds with the lifts in,
+ * which is a careful draughtsman, not a sketch. 900px/s is a hand moving:
+ * for the measured strokes (392, 292, 261, 322, 346 and 59 canvas pixels)
+ * that is 436, 324, 290, 358, 384 and 180ms, and the whole house arrives in
+ * about 2.5 seconds including the lifts — fast enough to read as one
+ * gesture, slow enough that you see each line go down in order.
+ *
+ * All four of these are read only when an object has `strokes`, and Valley
+ * Strong is the only one that does, so this is its dial and nothing else's.
  */
-const PEN_PX_PER_S = 380;
-const STROKE_MIN_MS = 330;
+const PEN_PX_PER_S = 900;
+/** The smile is 59px; without a floor it would flash past in 65ms. */
+const STROKE_MIN_MS = 180;
 const STROKE_MAX_MS = 1200;
 /** Between one stroke finishing and the next starting: the pen lifting. */
-const PEN_LIFT_MS = 260;
+const PEN_LIFT_MS = 110;
 /** Frame 1, whole, before the first change of each loop. */
 const FIRST_HOLD_MS = 2600;
 /** The finished object, before it goes round again. */
@@ -297,6 +305,13 @@ export function ObjectFrames({
 }) {
   const { frames, width, height, heroFrame, strokes, inkBottom } = object;
   const drawn = !!strokes;
+  /* WHAT GETS PAINTED, which is not always what gets measured. `frames` are
+     whole pictures and stay the source for the physics outline and the
+     still mark; `layers`, where an object has them, are the ink each stage
+     ADDS, so stacking them draws every line exactly once. Same length and
+     same order, so every index, stroke and timing below is unchanged.
+     See `layers` in projectObjects for why a drawn object needs them. */
+  const painted = object.layers ?? frames;
   /** Where the cycle opens and rewinds to. See `baseFrame` in projectObjects. */
   const base = Math.min(
     Math.max((openAt ?? object.baseFrame ?? 1) - 1, 0),
@@ -580,7 +595,7 @@ export function ObjectFrames({
       {/* The nudge lives here, inside whatever the physics is doing to the
           element above. */}
       <div ref={rockRef} className="absolute inset-0">
-        {frames.map((src, i) => (
+        {painted.map((src, i) => (
           <Image
             key={src}
             ref={(el) => {
@@ -619,10 +634,17 @@ export function ObjectFrames({
                   ? sweepFor(strokes[i]!, width, height, reveal)
                   : undefined,
             }}
-            /* The frames that are on screen before anything animates: the
-               one the cycle opens on, every frame stacked under it, and the
-               finished drawing the object rests on. */
-            priority={i <= base || i === heroFrame - 1}
+            /* The pictures that are on screen before anything animates:
+               the one the cycle opens on, every one stacked under it, and
+               the finished drawing the object rests on.
+
+               A DRAWN object wants all of them. Its layers do not replace
+               one another, they accumulate — so one arriving late is a
+               line of the house popping in rather than being drawn, which
+               is the thing this whole mechanism is for. They are cheap
+               enough to ask for outright: all seven of Valley Strong's are
+               33KB together, against 214KB for the seven full frames. */
+            priority={drawn || i <= base || i === heroFrame - 1}
           />
         ))}
       </div>
