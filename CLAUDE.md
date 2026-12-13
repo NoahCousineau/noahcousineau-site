@@ -1305,6 +1305,53 @@ the first time this ran.
 All eleven routes pass: every one exposes an `h1`, names every control,
 and spells nothing out.
 
+## A custom cursor over 32px is a cursor that disappears
+
+2026-12-13, Noah: *"For desktop, can we make the cursor this cursor icon?
+Let's try having it 40px tall."* Then, an hour later: *"I don't see the
+cursor live."*
+
+The CSS was right, the computed value was right on the live site, and the
+PNG returned 200. **Chrome was refusing to paint it.** A custom cursor
+bigger than 32x32 is hidden as soon as any part of it would reach the
+browser's own interface or leave the visible page — an anti-spoofing rule
+that has been open on the Chromium tracker since 2019, and the reason MDN
+recommends 32 even though the hard ceiling is 128. At 31x40 the arrow
+painted in the middle of the page and vanished near the top of the
+window, which is where a pointer spends much of its life.
+
+It is 25x32 now (`tools/cursor/build-cursor.mjs`, which trims the art to
+its own ink and MEASURES the hotspot: the middle of the topmost row of
+ink, which is the point of the arrow). Raise that number only knowing
+what it buys.
+
+Two more things that can swallow a custom cursor, both also removed:
+
+- **`image-set()`** for a retina copy is a second thing that can quietly
+  not render. A plain `url()` is the form every browser agrees on; a soft
+  cursor beats an absent one.
+- **A list of selectors** — `html, body, a, button, …` — is a set of
+  guesses about what might override it. `*` cannot be out-specified by a
+  utility class nobody remembered.
+
+That last one has a sting: **Tailwind's utilities live in a cascade
+LAYER, and an unlayered rule beats a layered one whatever the
+specificity.** So `*` took the hand off every link (which was wanted) and
+also took the GRAB hand off the head, the header piles, the 404's
+numerals and the footer mark (which was not). `.cursor-grab` and
+`.active\:cursor-grabbing:active` are therefore written out again
+alongside it. Inline `cursor: "grab"` — FooterCLogo, FallenHand,
+ThrowableGlyph, RagdollHead — was never at risk.
+
+`qa/.cursorcheck.mjs` is the instrument, and it caught the grab-hand
+regression on the first run. It reads the computed cursor on a link, a
+button, a heading and the head; proves the NEGATIVE on a touch phone and
+a 900px window, since this is desktop-only (`min-width: 1024px`,
+`hover: hover`, `pointer: fine`); and decodes the image to check it is
+inside the 32px band. **A screenshot cannot check any of this** — a
+cursor is drawn by the window server and is not in the page, so no
+automated capture will ever show it. The reader is the only eye on it.
+
 ## A fixed-size mark beside a scaling layout always collides eventually
 
 2026-12-12. Noah, with a screenshot of a phone on its side: *"look at the
