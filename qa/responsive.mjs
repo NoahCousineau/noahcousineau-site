@@ -13,7 +13,6 @@ const SIZES = { mobile: [390, 844], tablet: [834, 1112], desktop: [1512, 900] };
 const ROUTES = [
   "/",
   "/about",
-  "/work",
   "/socal-earth",
   "/more-work",
   /* Not in the nav yet — see the metadata on the page — but a page that

@@ -145,12 +145,10 @@ export default async function ProjectPage(props: PageProps<"/[slug]">) {
       ) : (
         <span />
       )}
-      {/* Hidden on phones: the work index is gone there (2026-08-25, "Remove
-          the 'work index' page from mobile"). `max-md` is the same 767px
-          line useIsPhone draws — see that file. */}
-      <Link href="/work" className="max-md:hidden hover:opacity-60 transition-opacity">
-        All work
-      </Link>
+      {/* The work index is gone from the site entirely (2026-12-13,
+          Noah: "this page should not be on the site at all"). Nothing takes
+          its place here: the footer already lists every project, and the
+          home grid is the index. */}
       {next ? (
         <Link href={`/${next.slug}`} className="text-right hover:opacity-60 transition-opacity">
           {next.title} →

@@ -18,7 +18,6 @@ const EXECUTABLE = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome
 const ROUTES = (process.env.ROUTES || [
   "/",
   "/about",
-  "/work",
   "/sprouts-farmers-market",
   "/corita-art-center",
   "/socal-earth",

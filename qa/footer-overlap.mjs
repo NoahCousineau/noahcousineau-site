@@ -23,7 +23,7 @@ const PW = process.env.SITE_PASSWORD;
  * production build with QA_BASE=http://localhost:3100 */
 const BASE = process.env.QA_BASE || "http://localhost:3000";
 const PAGES = [
-  "/", "/about", "/work",
+  "/", "/about",
   "/socal-earth",
   "/cultural-olympiad-poster",
   "/sprouts-farmers-market",

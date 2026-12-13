@@ -59,7 +59,7 @@ export default function GateOverlay() {
          2026-11-10, so a bare slug has to be checked against the project
          list — otherwise this would intercept /about too. */
       if (!href) return;
-      if (href !== "/work" && projectSlugFromPath(href) === null) return;
+      if (projectSlugFromPath(href) === null) return;
       if (el.getAttribute("target") === "_blank") return;
       if (unlocked()) return;
 

@@ -39,7 +39,6 @@ export const config = {
      Still inert while GATE_ENABLED is false — this keeps the switch honest
      rather than leaving it pointed at paths that no longer exist. */
   matcher: [
-    "/work",
     "/((?!about|password|api|dev|_next|_vercel|assets|videos|images|fonts|.*\\.).+)",
   ],
 };

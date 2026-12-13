@@ -19,7 +19,7 @@ import projects from "../src/content/projects.json" with { type: "json" };
 const BASE = process.env.QA_BASE || "http://localhost:3200";
 const ROUTES = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : ["/", "/about", "/work", ...projects.map((p) => `/${p.slug}`), "/newsletter"];
+  : ["/", "/about", ...projects.map((p) => `/${p.slug}`), "/newsletter"];
 const WIDTH = +(process.env.W || 390);
 const DPR = +(process.env.DPR || 3);
 

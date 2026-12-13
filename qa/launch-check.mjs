@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
    to :3100, so it could only ever be run against one particular server and
    died with a connection error against any other. */
 const PW=process.env.SITE_PASSWORD, B=process.env.QA_BASE||"http://localhost:3000";
-const PAGES=["/","/about","/work","/sprouts-farmers-market","/corita-art-center","/socal-earth","/cultural-olympiad-poster","/valley-strong-credit-union","/more-work","/no-such-page"];
+const PAGES=["/","/about","/sprouts-farmers-market","/corita-art-center","/socal-earth","/cultural-olympiad-poster","/valley-strong-credit-union","/more-work","/no-such-page"];
 const WIDTHS=[390,900,1512];
 const b=await chromium.launch({executablePath:"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"});
 let jsErr=0, hyd=0, netFail=0, loads=0; const details=[];

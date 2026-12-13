@@ -26,7 +26,7 @@ const CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PAGES = (
   process.env.QA_PAGES ||
-  "/,/about,/work,/socal-earth,/sprouts-farmers-market,/corita-art-center,/cultural-olympiad-poster,/valley-strong-credit-union,/more-work"
+  "/,/about,/socal-earth,/sprouts-farmers-market,/corita-art-center,/cultural-olympiad-poster,/valley-strong-credit-union,/more-work"
 ).split(",");
 
 const PRECHECK = PAGES;

@@ -32,7 +32,6 @@ export default function DevMobilePage() {
   const routes = [
     { href: "/", label: "Home" },
     { href: "/about", label: "About" },
-    { href: "/work", label: "Work index" },
     { href: "/password?from=%2Fwork", label: "Password gate" },
     /* Not a route in the real site — see app/dev/clock, which exists purely
        so this bench has something to point a frame at. */

@@ -73,7 +73,7 @@ function Gate() {
     /* Any in-site path is a valid place to land now that the case studies
        are at the root; only an absolute URL is refused, so this cannot be
        talked into bouncing someone off-site. */
-    router.replace(from && from.startsWith("/") && !from.startsWith("//") ? from : "/work");
+    router.replace(from && from.startsWith("/") && !from.startsWith("//") ? from : "/");
     router.refresh();
   }, [params, router]);
 

@@ -320,7 +320,7 @@ function Cell({ cell, widthUnits, heightUnits, phone }: { cell: Cell; widthUnits
   /* "other" is the more-work tile's display id, not its route. */
   const loop = gridLoopFor(cell.slug);
 
-  const href = cell.href ?? (cell.isIndex ? "/work" : `/${cell.slug}`);
+  const href = cell.href ?? `/${cell.slug}`;
 
   /* Fixed white box: 80% of the cell's width, 60% of its height. Every
      desktop cell is the same 918x525, so this is already the same box on
