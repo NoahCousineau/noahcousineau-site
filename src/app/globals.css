@@ -233,14 +233,29 @@ html {
  * cursor is better than an absent one. Add it back only once this is
  * known to work.
  *
- * `*`, NOT A LIST OF SELECTORS. An author rule beats the browser's own
- * whatever its specificity, so the universal selector is enough to take
- * the hand off every link and button — and it cannot be out-specified by
- * a utility class we forgot about. The two that DO out-specify it are
- * both deliberate: Tailwind's `.cursor-grab` / `:active .cursor-grabbing`
- * on the head, the header piles, the 404's numerals and the footer mark,
- * because the open hand is how the site says "this one is a toy"; and the
- * caret, restored below.
+ * `*` AND `!important`, NOT A LIST OF SELECTORS. An author rule beats
+ * the browser's own whatever its specificity, so the universal selector
+ * takes the hand off every link and button and cannot be out-specified by
+ * a utility class nobody remembered. `!important` is there for a second
+ * reason: 2026-12-13, Noah: "Let's make it so the grab hand isn't used.
+ * Keep it as the clay arrow instead of the grab hand." The grab hand is
+ * written four different ways — Tailwind's `.cursor-grab`, which sits in
+ * a cascade LAYER; inline `style={{ cursor: "grab" }}` on the footer
+ * mark, the fallen hand and the 404's numerals; and `wrap.style.cursor`
+ * assigned from JS mid-drag in RagdollHead. An important author
+ * declaration is the one thing that beats all four, including an inline
+ * style, and it means no component has to be edited to stop claiming a
+ * cursor it no longer owns — so below 1024, where this block does not
+ * apply, the grab hand is exactly as it was.
+ *
+ * NOT ONE EXCEPTION, including the text caret. Noah, asked to be exact
+ * about it: "always make the cursor on desktop the clay cursor, never a
+ * drag hand or pointer hand or anything else." The only caret on the site
+ * is /password's field, which is not linked from anywhere and is kept for
+ * future use; if a form ever matters more than the consistency does, the
+ * exception is `input, textarea, select, [contenteditable="true"] {
+ * cursor: auto !important }` and it has to carry `!important` too, or it
+ * loses to the line above.
  *
  * DESKTOP ONLY, and checked three ways: a mouse (`pointer: fine`), a
  * device that can hover, and a window at least 1024 wide. A touch screen
@@ -248,35 +263,7 @@ html {
  */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   * {
-    cursor: url("/assets/cursor/arrow-red-32.png") 1 0, auto;
-  }
-
-  /* Tailwind's own `cursor-pointer` is a class, but Tailwind's utilities
-     live in a CASCADE LAYER and an unlayered rule beats a layered one
-     whatever the specificity — so `*` above already took the hand off
-     every link and button, and this line is only belt and braces.
-
-     The same mechanism is why the two below have to be written out: the
-     grab hand was being overridden too, and `qa/.cursorcheck.mjs` caught
-     the head wearing an arrow on the first run of this. */
-  .cursor-pointer {
-    cursor: url("/assets/cursor/arrow-red-32.png") 1 0, auto;
-  }
-
-  .cursor-grab {
-    cursor: grab;
-  }
-
-  .active\:cursor-grabbing:active {
-    cursor: grabbing;
-  }
-
-  /* A caret still has to be a caret. */
-  input,
-  textarea,
-  select,
-  [contenteditable="true"] {
-    cursor: auto;
+    cursor: url("/assets/cursor/arrow-red-32.png") 1 0, auto !important;
   }
 }
 

@@ -1334,14 +1334,38 @@ Two more things that can swallow a custom cursor, both also removed:
   guesses about what might override it. `*` cannot be out-specified by a
   utility class nobody remembered.
 
-That last one has a sting: **Tailwind's utilities live in a cascade
-LAYER, and an unlayered rule beats a layered one whatever the
-specificity.** So `*` took the hand off every link (which was wanted) and
-also took the GRAB hand off the head, the header piles, the 404's
-numerals and the footer mark (which was not). `.cursor-grab` and
-`.active\:cursor-grabbing:active` are therefore written out again
-alongside it. Inline `cursor: "grab"` — FooterCLogo, FallenHand,
-ThrowableGlyph, RagdollHead — was never at risk.
+That last one has a sting worth knowing even though the fix below
+supersedes it: **Tailwind's utilities live in a cascade LAYER, and an
+unlayered rule beats a layered one whatever the specificity.** So `*`
+took the hand off every link, and also off the head, the header piles,
+the 404's numerals and the footer mark.
+
+### There is no second cursor
+
+Noah, the same day, twice: *"Let's make it so the grab hand isn't used.
+Keep it as the clay arrow instead of the grab hand"*, then *"always make
+the cursor on desktop the clay cursor, never a drag hand or pointer hand
+or anything else."*
+
+So the rule carries `!important`, and there are no exceptions at all —
+not the pointer hand, not grab, not the text caret. That is one
+declaration rather than an edit to five components, and it is why: the
+grab hand is written **four different ways** here, and an important
+author declaration is the only thing that beats all four.
+
+| where | how it is written | beaten by |
+| --- | --- | --- |
+| the head, the header piles | Tailwind `.cursor-grab` | a cascade layer loses to an unlayered rule |
+| the footer mark, the fallen hand, the 404's numerals | inline `style={{ cursor: "grab" }}` | an important author rule beats a normal inline one |
+| RagdollHead mid-drag | `wrap.style.cursor` assigned from JS | the same |
+| every link | the browser's own `a:any-link` | any author rule at all |
+
+Because it is a stylesheet rule and not a component edit, **below 1024px
+the grab hands are exactly as they were** — the block does not apply
+there. The only caret on the site is /password's field, which nothing
+links to. If a real form ever lands, the exception is
+`input, textarea, select, [contenteditable="true"] { cursor: auto
+!important }`, and it needs the `!important` or it loses.
 
 `qa/.cursorcheck.mjs` is the instrument, and it caught the grab-hand
 regression on the first run. It reads the computed cursor on a link, a
