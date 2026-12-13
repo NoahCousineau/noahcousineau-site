@@ -1304,3 +1304,112 @@ the first time this ran.
 
 All eleven routes pass: every one exposes an `h1`, names every control,
 and spells nothing out.
+
+## A fixed-size mark beside a scaling layout always collides eventually
+
+2026-12-12. Noah, with a screenshot of a phone on its side: *"look at the
+page icon in the horizontal mobile. Look how the apple is intersecting the
+C logo and page title."*
+
+**It was never about landscape.** Every breakpoint on this site is a
+width, and a phone on its side is 844px wide — past the 767 line — so it
+is served the desktop composition. Measured on `/sprouts-farmers-market`,
+as (C ink → symbol, symbol → title):
+
+```
+  768 x 1024   -6.8  -5.7     an iPad held upright
+  800 x  900   -5.8  -4.5     a narrow desktop window
+  844 x  390   -4.5  -1.3     the screenshot Noah sent
+  896 x  414   -2.9  +0.8
+  932 x  430   -1.8  +2.1
+ 1024 x  768   +0.9  +3.8     touching, not yet crossed
+ 1180 x  800   +5.6  +9.7
+ 1920 x 1080  +28.0 +27.3     the composition as drawn
+```
+
+Not one of those figures has a height in it. Fixing
+`orientation: landscape` would have left the **worst** case of the lot —
+the iPad — exactly as it was. When a report arrives as an orientation,
+measure the width ladder before believing it.
+
+### The shape of the bug, which recurs
+
+Three of these turned up in one pass, all the same shape: **something
+sized in fixed pixels sitting next to something sized in `--u`.** The
+artboard unit scales with the window; the controls do not, because they
+are controls and not part of the composition. The C mark is 30px of ink at
+`100vw / 40` at *every* width, and the theme switch is 34px of ink at
+`100vw / 80`. So every gap between a control and a piece of the
+composition is of the form `100vw × k − c`, and every one of them runs out
+at some width. Work out where, rather than measuring the laptop in front
+of you:
+
+| what | fixed part | scaling part | crossed at |
+| --- | --- | --- | --- |
+| C mark → bar symbol | `100vw/40 + 30px` | `--u × 106` | 993 |
+| bar symbol → bar title | 34px floor | `--u × 72` | ~1180 |
+| C mark → "about me" | 30px of ring | the title's own inset | ~1190 |
+| theme switch → id card credits | `100vw/80 + 34px` | `--u × 56` padding | ~900 |
+| bar symbol → section name | `--u × 225` | a flat `96px` of padding | 393 |
+
+That last one is the same trap inverted — a floor measured once on a
+390px screen, with the thing it was meant to clear scaling out from under
+it. It now reads `max(96px, calc(var(--u) * var(--header-symbol-left) +
+50px))`, so the number cannot drift from the symbol it is sized against.
+
+### Shrinking alone could not have fixed it
+
+Worth saying because the request was to shrink. At 844 the symbol's left
+edge is at 46.6 and the C mark's ink does not end until 51.1 — it is
+*behind* the C whatever size it is. The move was compulsory; the shrink
+(34px → 28px, just under the mark's 30px, so the control reads as the
+larger of the two) was the part that was optional, and there was room for
+both.
+
+### `qa/.chromeclash.mjs`
+
+Takes every **mark** — the two fixed controls and the project bar's
+symbol — against every run of **text** on screen, unscrolled for the hero
+and again with the bar pinned, at fifteen viewport sizes. It found the two
+nobody had reported: the C mark on the "a" of "about me" at 768–1199, and
+the id card's credits under the theme switch below 900.
+
+```
+QA_BASE=http://localhost:3200 node qa/.chromeclash.mjs
+```
+
+Two things it has to get right, both learned by crying wolf:
+
+- **Measure ink, not boxes.** The theme switch carries `p-2 -m-2`, so its
+  element box is 8px larger than the switch on every side; comparing boxes
+  over-reports by exactly that. Pass the inset.
+- **A text node's rect is its line box**, which carries leading above the
+  caps. The C mark reads as comfortably clear of "sprouts" at 390 with
+  1.1px of line-box overlap and as sitting *on* the "a" of "about me" at
+  768 with 14.2. Hence a 3px tolerance — and look at a screenshot of
+  whatever survives it rather than trusting the number.
+
+### The id card needed the gap, not the padding
+
+The card is `space-between`, so the credits sit against its content box's
+right edge — **but only while they fit.** The title is `shrink-0` by
+design and the credit columns are `max-content`, so at 768 the pair was
+wider than the card and the credits hung 15px *past* that edge, pinned by
+overflow. Widening `padding-right` moved a box nothing was lining up
+against: the credits' right edge did not shift by a pixel. Closing the
+gap between title and credits first, so the pair fits, and *then* letting
+the padding do its job is what moved them. Slack against the switch's ink
+afterwards: +6.7 at 768, +5.4 at 844, +3.5 at 1000.
+
+### Where these fixes live
+
+All of it is scoped to `@media (min-width: 768px) and (max-width: 1199px)`
+— the site's own in-between tier, the one `--descriptor-scale` already
+doubles the section title over. Above 1199 nothing moves by a pixel, which
+is the requirement. The step at the 1200 line is 6px of symbol and 15px of
+title, against a section title that already doubles there.
+
+One `.proj-idbox` rule had to be written *after* the card's own
+declarations rather than with the rest: its base `padding` shorthand is
+declared further down the file and a `padding-right` placed earlier loses
+to it.

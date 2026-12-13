@@ -246,9 +246,24 @@ export default function About() {
                number that would have to be kept in step by hand. Outside the
                band the variable is not defined and the fallback is 0, so the
                desktop position is untouched — which is the requirement. */
+            /* AND IT STILL WAS NOT ENOUGH BELOW 1200 (2026-12-12). The drop
+               above was measured at 1512 and 1400; nobody checked the
+               bottom of the band. Measured as the C's ink against the
+               WORDS' own boxes, not their element's, the mark is 2.2px
+               clear at 1199 and then closes steadily: 1.9px INTO the
+               letters at 1100, 6.0 at 1000, 10.9 at 844 (a phone on its
+               side) and 14.2 at 768, where the ring sits on the shoulder
+               of the "a". The title's inset scales with `--u` and the mark
+               is 30px of ink at every width, so the two converge no matter
+               what the drop does.
+
+               --about-title-clear closes that: a straight line fitted to
+               the two ends of the measurement with 2px of air on top,
+               declared only inside the band, so 1200 and up never see it.
+               See its note in globals.css. */
             top: phone
               ? `calc(var(--u) * 300)`
-              : `calc(var(--u) * ${HEADER_INSET_UNITS} + var(--chrome-drop-compensate, 0px))`,
+              : `calc(var(--u) * ${HEADER_INSET_UNITS} + var(--chrome-drop-compensate, 0px) + var(--about-title-clear, 0px))`,
             left: `calc(var(--u) * ${HEADER_INSET_UNITS})`,
             right: `calc(var(--u) * ${HEADER_INSET_UNITS})`,
           }}

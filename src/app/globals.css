@@ -499,6 +499,105 @@ html {
 }
 
 /*
+ * THE SYMBOL, THE C MARK AND THE PAGE TITLE STOP OVERLAPPING IN THE
+ * IN-BETWEEN BAND (2026-12-12).
+ *
+ * Noah, of a phone held sideways: "look at the page icon in the horizontal
+ * mobile. Look how the apple is intersecting the C logo and page title. On
+ * horizontal mobile, let's make sure that the icons in the headers are
+ * shrunk down enough to not intersect with other elements."
+ *
+ * IT IS A WIDTH BAND, NOT AN ORIENTATION. A phone on its side is 844px
+ * wide, which is past the 767 line, so it is served the bar's desktop
+ * composition: symbol at 106 units, title at 178. Measured on
+ * /sprouts-farmers-market before this, as (C ink -> symbol, symbol ->
+ * title):
+ *
+ *     768 x 1024  -6.8  -5.7      (an iPad held upright)
+ *     800 x  900  -5.8  -4.5      (a narrow desktop window)
+ *     844 x  390  -4.5  -1.3      (the screenshot Noah sent)
+ *     896 x  414  -2.9  +0.8
+ *     932 x  430  -1.8  +2.1
+ *    1024 x  768  +0.9  +3.8      (touching, not yet crossed)
+ *    1180 x  800  +5.6  +9.7
+ *    1920 x 1080 +28.0 +27.3      (the composition as drawn)
+ *
+ * Every one of those is width arithmetic with no height in it, so the same
+ * collision is on a tablet held upright and in a short desktop window.
+ * Fixing the band fixes all three; fixing only `orientation: landscape`
+ * would have left the worst case of the lot — the iPad — untouched.
+ *
+ * THE CAUSE IS TWO FLOORS THAT DO NOT SCALE meeting two offsets that do.
+ * The C mark is 30px of ink at EVERY width (`left: calc(100vw / 40)` in
+ * HomeLink — it is a control, not part of the composition), so its ink ends
+ * at `100vw / 40 + 30px`, while the symbol's own inset is `--u * 106`,
+ * which is `100vw * 0.0552`. The gap between them is `100vw * 0.0302 - 30`
+ * and it runs out at 993px. The symbol then has a 34px floor of its own —
+ * asked for on a PHONE, where it sits out on the content margin with the
+ * title hidden and nothing but air around it — so in this band it is the
+ * desktop's placement at the phone's size, and the 72 units between the
+ * symbol and the title (31.6px at 844) cannot hold it.
+ *
+ * So the symbol gets a left floor, the same shape as
+ * --header-title-left-floor, which solves this exact collision for the
+ * header's big title: clear the mark's ink, plus 10px of air. The title
+ * gets one 56px further on — 28 for the symbol, 12 of air, and 16 more
+ * because Valley Strong's mark is the one that is wider than it is tall
+ * (1.41:1, where the others run 0.75 to 1.02). At 1920 that mark has 10px
+ * of air to the title and the square ones have 27, so the variance is the
+ * composition's own.
+ *
+ * AND THE SYMBOL SHRINKS, which is what Noah asked for: 34px -> 28px,
+ * just under the C mark's 30px of ink, so the control reads as the larger
+ * of the two. Shrinking ALONE could never have fixed it — at 844 the
+ * symbol's left edge is at 46.6 and the mark's ink does not end until
+ * 51.1, so it is behind the C whatever size it is — but there is room for
+ * both the move and the shrink, and the smaller mark is the better
+ * reading of a bar this size.
+ *
+ * SCOPED TO 768-1199, the site's own in-between tier (see
+ * --descriptor-scale, which doubles the section title's size over exactly
+ * this range). Above 1199 the composition already clears itself and is
+ * left alone — a laptop's bar does not move by a pixel. The step at the
+ * 1200 line is 6px of symbol and 15px of title, against a section title
+ * that already doubles there; it is the smaller half of a change the band
+ * has always made.
+ */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .proj-bar-symbol {
+    /* Both floors win across the whole band — the natural insets do not
+       catch up until 1324 and 1418 — so `max()` is here to document the
+       intent and to keep the two honest if the units ever move, not
+       because it changes hands inside it. */
+    left: max(calc(var(--u) * var(--header-symbol-left)), calc(100vw / 40 + 40px));
+    height: max(calc(var(--u) * 44), 28px);
+  }
+  .proj-bar-title {
+    left: max(calc(var(--u) * var(--grid-margin)), calc(100vw / 40 + 96px));
+  }
+
+  /* THE OTHER PLACE THE FIXED CHROME LANDS ON CONTENT IN THIS BAND, found
+     by taking both controls and the bar's symbol against every run of text
+     on screen rather than against the pieces anyone remembered to check —
+     see qa/.chromeclash.mjs. (The third, the id card's credits running
+     under the toggle, is fixed beside that card's own rules further down:
+     its `padding` shorthand is declared after this block and would win.)
+
+     THE C MARK LANDS ON "ABOUT ME", the same shape as the bar's symbol
+     above and vertical instead of horizontal: the title's own inset
+     scales and the mark's 30px of ink does not, so the drop that
+     --chrome-drop-compensate already gives it runs out. Measured as the
+     ring against the letters' own boxes: clear by 2.2px at 1199, then 1.9px
+     INTO them at 1100, 6.0 at 1000, 10.9 at 844 and 14.2 at 768. Fitted
+     through (768, 14.2) and (1100, 1.9) with 2px of air, which leaves 2.4px
+     at 768 and 2.4 at 1100 and reaches nothing by the top of the band.
+     Read in about/page.tsx, where the title's `top` is composed. */
+  :root {
+    --about-title-clear: max(0px, calc(45px - 100vw / 27));
+  }
+}
+
+/*
  * Every element that establishes an artboard carries this: the page shells,
  * the footer's inner column, the away screen's content. It is the ONE place
  * the cap is applied, which is what keeps the tiers from drifting apart --
@@ -558,9 +657,10 @@ html {
        apart the moment either moved. Noah: "I like how the icon is
        aligned to the left side of the grid." */
     --header-symbol-left: var(--grid-margin);
-    /* Clear of the symbol on the left and the toggle on the right, applied
-       to both sides so the section name stays centred on the page. */
-    --proj-bar-side-min: 96px;
+    /* Clear of the symbol on the left, so a long section name cannot run
+       into the mark. Noah: "the section names get so long that they start
+       to touch the page icon." The value is NOT here — see .artboard
+       below, which is the nearest place that `--u` exists. */
     /* 650 units is 132px at 390 — 15.6% of an 844-tall window, which is
        what 150 units comes to on the desktop this was tuned against. */
     --section-pad-bottom: 650;
@@ -576,6 +676,38 @@ html {
     /* 4 -> 3.5, 2026-08-29: "I would also like the mobile section titles to
        be just a tad smaller as well." 21.7px -> 19.0px at 390. */
     --descriptor-scale: 3;
+  }
+
+  /* THE BAR'S LEFT PADDING TRACKS THE SYMBOL (2026-12-12), rather than
+     standing at the 96px it was measured at on a 390px screen. The
+     symbol's own inset is `--u * 225` — it scales with the window — while
+     96px does not, so the two crossed over at 393px and above that the
+     mark sat PAST the padding it is supposed to stay outside of.
+
+     Measured on /more-work, whose section name is the longest on the site
+     at 47 characters: at 740x360 the name's box overlapped the mark by
+     22px and the pen was touching the F of "Forced Perspective". A phone
+     on its side is 568-767 wide, below this breakpoint, so that is the
+     same complaint Noah made about the landscape bar — "the apple is
+     intersecting the C logo and page title" — on the other side of the
+     767 line.
+
+     50px is the widest mark the site carries at this size (Valley
+     Strong's is 48px against a 34px height; the rest run 25 to 35) plus
+     the 2px of air the 390 measurement left it. The `max` holds 96px
+     exactly where it was tuned — the scaling term does not overtake it
+     until 393px — so a phone held upright does not move by a pixel.
+
+     ON .artboard AND NOT ON :root, because `--u` is a container-query
+     unit published by that class and does not exist up there: a custom
+     property whose value references an undefined var() is invalid at
+     computed-value time and silently resolves to nothing. The same trap
+     is recorded at --proj-bar-h and at --section-title-top-min. */
+  .artboard {
+    --proj-bar-side-min: max(
+      96px,
+      calc(var(--u) * var(--header-symbol-left) + 50px)
+    );
   }
 
   .js-project-row {
@@ -1337,6 +1469,38 @@ body {
   .proj-idbox-credits {
     grid-template-columns: max-content;
     grid-template-rows: var(--idbox-rows-phone);
+  }
+}
+
+/* THE CREDITS WERE RUNNING UNDER THE THEME TOGGLE (2026-12-12). The switch
+   is 34px of ink at `100vw / 80` from the edge and does not scale; the
+   card's geometry does, so below a certain width the two cross. Measured
+   on /sprouts-farmers-market as the slack between the rightmost credit
+   rule and the switch's ink: +3.5px at 1000, -0.2 at 900, -2.3 at 844 (a
+   phone on its side, which is the screen Noah was looking at when he asked
+   for this round), -4.0 at 800 and -8.4 at 768, where "nasdaq board
+   animation" sits under the switch.
+
+   IT TAKES BOTH, and in this order. The card is `space-between`, so the
+   credits sit against its content box's right edge — but only while they
+   FIT. The title is `shrink-0` by design ("its own intrinsic width, never
+   squeezed by the credits column next to it") and the credit columns are
+   `max-content`, so at 768 the two together were wider than the card and
+   the credits hung 15px PAST that edge, pinned by overflow rather than by
+   the padding. Widening the padding alone moved a box nothing was lining
+   up against.
+
+   So the GAP comes down far enough for the pair to fit again — 35.3px at
+   768 where the natural figure is 48 — and the PADDING then does what it
+   is supposed to, pulling the credits in from the edge. Both hand back to
+   their natural figures inside the band (the gap at 1014, the padding at
+   998), so nothing on a laptop or a desktop moves, and the phone, which
+   stacks the card into a column, never sees either. Found by
+   qa/.chromeclash.mjs. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .proj-idbox {
+    column-gap: min(calc(var(--u) * 120), calc(100vw / 8.8 - 52px));
+    padding-right: max(calc(var(--u) * 56), calc(53px - 100vw / 41));
   }
 }
 
