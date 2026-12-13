@@ -211,6 +211,64 @@ html {
 }
 
 /*
+ * THE CLAY CURSOR (2026-12-13). Noah: "For desktop, can we make the cursor
+ * this cursor icon? Let's try having it 40px tall."
+ *
+ * Built from his artwork by `tools/cursor/build-cursor.mjs`, which trims the
+ * art to its own ink and prints the hotspot it measures — the middle of the
+ * topmost row of ink, which is the point of the arrow. 31x40 at 1x. Rerun it
+ * if the art changes; do not hand-edit the numbers below.
+ *
+ * THREE DECLARATIONS, NOT A CUSTOM PROPERTY. `image-set()` inside `cursor`
+ * is not everywhere, and the fallback has to be a declaration a parser can
+ * throw away: a `var()` whose value does not parse is invalid at
+ * COMPUTED-value time instead, and `cursor` inherits, so the whole thing
+ * would resolve to the system arrow rather than to the line above it. Same
+ * trap as `--u` at `:root`.
+ *
+ * ONLY WHERE THERE IS A POINTER TO REPLACE. `(hover: hover) and
+ * (pointer: fine)` is the mouse, not the width — a touch screen has no
+ * cursor to style and a trackpad in a narrow window still does.
+ *
+ * WHAT IS DELIBERATELY LEFT ALONE: `cursor-grab` / `active:cursor-grabbing`
+ * on the head, the pile, the numerals and the footer mark, because the open
+ * hand is how the site says "this one is a toy"; and the text caret in a
+ * field. Links and buttons DO take the clay arrow (their `pointer` is
+ * overridden below), so the cursor does not flicker between two vocabularies
+ * on a page that is mostly links.
+ */
+@media (hover: hover) and (pointer: fine) {
+  html,
+  body,
+  a,
+  button,
+  summary,
+  label,
+  [role="button"],
+  .cursor-pointer {
+    cursor: url("/assets/cursor/arrow-red-40.png") 2 0, auto;
+    cursor: -webkit-image-set(
+        url("/assets/cursor/arrow-red-40.png") 1x,
+        url("/assets/cursor/arrow-red-80.png") 2x
+      )
+      2 0, auto;
+    cursor: image-set(
+        url("/assets/cursor/arrow-red-40.png") 1x,
+        url("/assets/cursor/arrow-red-80.png") 2x
+      )
+      2 0, auto;
+  }
+
+  /* A caret still has to be a caret. */
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    cursor: auto;
+  }
+}
+
+/*
  * PAGE-HEADER GEOMETRY (2026-08-25).
  *
  * Kept as custom properties rather than TypeScript constants because the
