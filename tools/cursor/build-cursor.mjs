@@ -5,8 +5,11 @@
  *
  * A cursor image is PNG, not WebP: Safari will not take a WebP cursor, and
  * a cursor that silently falls back to the system arrow on one browser is
- * worse than no custom cursor at all. Chrome also ignores any cursor image
- * over 128px, which is why 40 and 80 are the only two sizes here.
+ * worse than no custom cursor at all.
+ *
+ * One size, no image-set: a plain `url()` is the form every browser
+ * agrees on, and a retina-sharp second copy is not worth another way for
+ * this to silently not render.
  *
  * It prints the HOTSPOT — the pixel the click actually lands on — measured
  * from the art rather than guessed: the topmost row of ink, and the middle
@@ -20,7 +23,14 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(here, "arrow-red-source.webp");
 const OUT = path.join(here, "..", "..", "public", "assets", "cursor");
-const HEIGHTS = [40, 80]; // 1x and 2x; the CSS size is the first
+/* 32 AND NOT 40, AND THIS IS NOT A TASTE DECISION. Chrome hides a custom
+ * cursor bigger than 32x32 whenever any part of it would reach its own
+ * interface or leave the visible page — an anti-spoofing rule open on the
+ * Chromium tracker since 2019 — and MDN recommends 32 for the same reason
+ * even though the hard ceiling is 128. A 31x40 arrow is inside that band:
+ * it paints in the middle of the page and vanishes near the top, which is
+ * exactly "I don't see the cursor". Raise this only with that in mind. */
+const HEIGHTS = [32];
 
 /* Trim the transparent margin so the art's own ink box IS the cursor's box
  * — the hotspot is then a small number near the corner rather than an

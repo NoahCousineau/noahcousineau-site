@@ -212,51 +212,63 @@ html {
 
 /*
  * THE CLAY CURSOR (2026-12-13). Noah: "For desktop, can we make the cursor
- * this cursor icon? Let's try having it 40px tall."
+ * this cursor icon?" — then, when the first version did not show up:
+ * "Make sure we can see the clay cursor... Remember to make this for
+ * desktop only."
  *
- * Built from his artwork by `tools/cursor/build-cursor.mjs`, which trims the
- * art to its own ink and prints the hotspot it measures — the middle of the
- * topmost row of ink, which is the point of the arrow. 31x40 at 1x. Rerun it
- * if the art changes; do not hand-edit the numbers below.
+ * 25x32, built from his artwork by `tools/cursor/build-cursor.mjs`, which
+ * trims the art to its own ink and prints the hotspot it measures — the
+ * middle of the topmost row of ink, which is the point of the arrow.
  *
- * THREE DECLARATIONS, NOT A CUSTOM PROPERTY. `image-set()` inside `cursor`
- * is not everywhere, and the fallback has to be a declaration a parser can
- * throw away: a `var()` whose value does not parse is invalid at
- * COMPUTED-value time instead, and `cursor` inherits, so the whole thing
- * would resolve to the system arrow rather than to the line above it. Same
- * trap as `--u` at `:root`.
+ * WHY 32 AND NOT THE 40 HE ASKED FOR. Chrome hides a custom cursor bigger
+ * than 32x32 whenever part of it would reach the browser's own interface
+ * or leave the visible page — an anti-spoofing rule, open on the Chromium
+ * tracker since 2019, and the reason MDN recommends 32 though the hard
+ * ceiling is 128. At 31x40 the arrow painted mid-page and disappeared
+ * near the top of the window, which is where a reader's pointer arrives.
+ * Inside the 32 band there is no such rule to fall foul of.
  *
- * ONLY WHERE THERE IS A POINTER TO REPLACE. `(hover: hover) and
- * (pointer: fine)` is the mouse, not the width — a touch screen has no
- * cursor to style and a trackpad in a narrow window still does.
+ * ONE PLAIN `url()`. The first version offered an `image-set()` for retina
+ * as well, which is a second thing that can quietly not render; a soft
+ * cursor is better than an absent one. Add it back only once this is
+ * known to work.
  *
- * WHAT IS DELIBERATELY LEFT ALONE: `cursor-grab` / `active:cursor-grabbing`
- * on the head, the pile, the numerals and the footer mark, because the open
- * hand is how the site says "this one is a toy"; and the text caret in a
- * field. Links and buttons DO take the clay arrow (their `pointer` is
- * overridden below), so the cursor does not flicker between two vocabularies
- * on a page that is mostly links.
+ * `*`, NOT A LIST OF SELECTORS. An author rule beats the browser's own
+ * whatever its specificity, so the universal selector is enough to take
+ * the hand off every link and button — and it cannot be out-specified by
+ * a utility class we forgot about. The two that DO out-specify it are
+ * both deliberate: Tailwind's `.cursor-grab` / `:active .cursor-grabbing`
+ * on the head, the header piles, the 404's numerals and the footer mark,
+ * because the open hand is how the site says "this one is a toy"; and the
+ * caret, restored below.
+ *
+ * DESKTOP ONLY, and checked three ways: a mouse (`pointer: fine`), a
+ * device that can hover, and a window at least 1024 wide. A touch screen
+ * has no cursor to style at all.
  */
-@media (hover: hover) and (pointer: fine) {
-  html,
-  body,
-  a,
-  button,
-  summary,
-  label,
-  [role="button"],
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  * {
+    cursor: url("/assets/cursor/arrow-red-32.png") 1 0, auto;
+  }
+
+  /* Tailwind's own `cursor-pointer` is a class, but Tailwind's utilities
+     live in a CASCADE LAYER and an unlayered rule beats a layered one
+     whatever the specificity — so `*` above already took the hand off
+     every link and button, and this line is only belt and braces.
+
+     The same mechanism is why the two below have to be written out: the
+     grab hand was being overridden too, and `qa/.cursorcheck.mjs` caught
+     the head wearing an arrow on the first run of this. */
   .cursor-pointer {
-    cursor: url("/assets/cursor/arrow-red-40.png") 2 0, auto;
-    cursor: -webkit-image-set(
-        url("/assets/cursor/arrow-red-40.png") 1x,
-        url("/assets/cursor/arrow-red-80.png") 2x
-      )
-      2 0, auto;
-    cursor: image-set(
-        url("/assets/cursor/arrow-red-40.png") 1x,
-        url("/assets/cursor/arrow-red-80.png") 2x
-      )
-      2 0, auto;
+    cursor: url("/assets/cursor/arrow-red-32.png") 1 0, auto;
+  }
+
+  .cursor-grab {
+    cursor: grab;
+  }
+
+  .active\:cursor-grabbing:active {
+    cursor: grabbing;
   }
 
   /* A caret still has to be a caret. */
