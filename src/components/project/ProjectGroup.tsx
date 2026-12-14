@@ -89,7 +89,7 @@ export type MediaCell =
        *  the entire problem being fixed. */
       bgColor?: string;
     }
-  | { type: "video"; src: string; aspect?: string; scale?: number; colWidth?: number; fit?: boolean; objectFit?: "cover" | "contain"; phoneUnscaled?: boolean }
+  | { type: "video"; src: string; aspect?: string; scale?: number; colWidth?: number; fit?: boolean; objectFit?: "cover" | "contain"; phoneUnscaled?: boolean; silent?: boolean }
   | { type: "youtube"; id: string; poster?: string; aspect?: string; scale?: number; colWidth?: number; phoneUnscaled?: boolean };
 
 export type MediaRow = {
@@ -407,10 +407,10 @@ function Cell({ cell, aspect, slug, bgColor, groupAlt, sizes }: { cell: MediaCel
     return (
       <div data-cell-box className="relative w-full h-full overflow-hidden bg-black" style={{ aspectRatio: cell.aspect ?? aspect ?? "16/9" }}>
         {cell.fit ? (
-          <InViewVideo src={videoSrc(cell.src)} objectFit={cell.objectFit} />
+          <InViewVideo src={videoSrc(cell.src)} objectFit={cell.objectFit} silent={cell.silent} />
         ) : (
           <ScaledMedia scale={cell.scale} bgColor={bgColor} phoneUnscaled={cell.phoneUnscaled}>
-            <InViewVideo src={videoSrc(cell.src)} objectFit={cell.objectFit} />
+            <InViewVideo src={videoSrc(cell.src)} objectFit={cell.objectFit} silent={cell.silent} />
           </ScaledMedia>
         )}
       </div>

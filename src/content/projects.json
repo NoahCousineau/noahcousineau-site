@@ -649,6 +649,21 @@
                   "cropAspect": "1/1"
                 }
               ]
+            },
+            {
+              "aspect": "1080/1920",
+              "cells": [
+                {
+                  "type": "video",
+                  "src": "/videos/2026_H&SNYC_AnimatedInstagram_Story_Overlap_1080x1920.mp4",
+                  "silent": true
+                },
+                {
+                  "type": "video",
+                  "src": "/videos/2026_H&SNYC_AnimatedInstagram_Story_Stack_1080x1920.mp4",
+                  "silent": true
+                }
+              ]
             }
           ],
           "imageAlt": "Social media graphics designed for the Corita Art Center"

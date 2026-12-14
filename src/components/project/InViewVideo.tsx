@@ -16,6 +16,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *    scrubber, volume, fullscreen). Once activated, the video stops looping
  *    silently in the background and behaves like a real player.
  *
+ * 3. SILENT (`silent`, 2026-12-14): neither of the above. The clip loops
+ *    for as long as it is on screen and a click does nothing at all — no
+ *    sound, no control bar, no "click for sound" badge. For a file that
+ *    HAS no audio, activation is all cost: it hands over a control bar
+ *    with nothing behind it and, because `loop` is dropped on activation,
+ *    it stops the loop for good. Noah, adding the two H&S NYC stories:
+ *    "Have these looping continuously on the site." Both measure -91 dB,
+ *    which is digital silence.
+ *
  * EXCLUSIVE AUDIO: only one video on the page may be unmuted at a time.
  * Activating one re-mutes and de-activates every other. Without this,
  * scrolling a long project page after clicking two videos would stack
@@ -44,9 +53,13 @@ export function InViewVideo({
   src,
   className = "",
   objectFit = "cover",
+  silent = false,
 }: {
   src: string;
   className?: string;
+  /** The file has no audio track, so there is nothing to activate: keep it
+   * looping, swallow clicks, and do not advertise sound that is not there. */
+  silent?: boolean;
   /** "cover" (default) fills the box, cropping overflow. "contain" scales
    * the video proportionally to fit entirely within the box (letterboxed
    * on whichever axis doesn't match), never cropping — use this when a
@@ -129,6 +142,9 @@ export function InViewVideo({
   const handleClick = (e: React.MouseEvent<HTMLVideoElement>) => {
     const el = ref.current;
     if (!el) return;
+    // A silent clip has nothing to activate, and activating it would end
+    // the loop — see mode 3 at the top.
+    if (silent) return;
 
     if (activated) {
       // Let the native control bar own clicks in its own strip.
@@ -164,7 +180,7 @@ export function InViewVideo({
         // Looping is right for silent ambient playback but wrong for a real
         // player with audio — an activated clip should end rather than
         // restart under the viewer.
-        loop={!activated}
+        loop={silent || !activated}
         playsInline
         /* "none", not "metadata" (2026-08-30). These autoplay when they
            scroll into view, so the browser was already going to fetch the
@@ -174,9 +190,9 @@ export function InViewVideo({
            megabytes spent on videos most visitors never reach. Nothing is
            requested now until the observer actually starts playback. */
         preload="none"
-        controls={activated}
+        controls={activated && !silent}
         onClick={handleClick}
-        className={`w-full h-full cursor-pointer ${objectFit === "contain" ? "object-contain" : "object-cover"} ${className}`}
+        className={`w-full h-full ${silent ? "" : "cursor-pointer"} ${objectFit === "contain" ? "object-contain" : "object-cover"} ${className}`}
         style={{ display: "block", lineHeight: 0 }}
       />
       {/* Sound affordance — the ambient videos are otherwise
@@ -185,7 +201,7 @@ export function InViewVideo({
           kept small and low-contrast so it reads as a hint rather than UI
           furniture on a design portfolio. pointer-events-none so it never
           swallows the click it's advertising. */}
-      {!activated && (
+      {!activated && !silent && (
         <div
           className="absolute pointer-events-none opacity-0 group-hover/video:opacity-100 transition-opacity duration-300 flex items-center gap-[0.5em] rounded-full"
           style={{
