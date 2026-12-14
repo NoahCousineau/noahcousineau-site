@@ -1360,21 +1360,43 @@ author declaration is the only thing that beats all four.
 | RagdollHead mid-drag | `wrap.style.cursor` assigned from JS | the same |
 | every link | the browser's own `a:any-link` | any author rule at all |
 
-Because it is a stylesheet rule and not a component edit, **below 1024px
-the grab hands are exactly as they were** — the block does not apply
-there. The only caret on the site is /password's field, which nothing
-links to. If a real form ever lands, the exception is
-`input, textarea, select, [contenteditable="true"] { cursor: auto
-!important }`, and it needs the `!important` or it loses.
+Because it is a stylesheet rule and not a component edit, **on a touch
+device the grab hands are exactly as they were** — the block does not
+apply there, and no component changed. The only caret on the site is
+/password's field, which nothing links to. If a real form ever lands, the
+exception is `input, textarea, select, [contenteditable="true"] { cursor:
+auto !important }`, and it needs the `!important` or it loses.
+
+### Desktop is an input device, not a width
+
+The block shipped as `(min-width: 1024px) and (hover: hover) and
+(pointer: fine)`, and the width was answering the wrong question. Noah,
+hours later: *"I tried shrinking the screen and the red cursor is no
+longer visible when on smaller sizes while I'm on desktop... make sure
+that desktop at any size always has the cursor while viewing this on a
+mobile device will never use the cursor."* A laptop with its window
+dragged narrow is still a laptop with a mouse in it, and it lost the
+cursor at 1023px — while an iPad in landscape is 1366 wide and was
+**inside** the old query, which is the same bug pointing the other way.
+
+`@media (hover: hover) and (pointer: fine)` is the whole rule now. Those
+two ask about the PRIMARY input: a mouse or trackpad is fine and hovers,
+a finger is coarse and cannot, so every desktop window is in at any size
+and no phone or tablet is in at any size. **Not `any-hover`/`any-pointer`**
+— those are true of a phone with a mouse paired to it, and they ask about
+any attached device rather than the one driving the page.
 
 `qa/.cursorcheck.mjs` is the instrument, and it caught the grab-hand
 regression on the first run. It reads the computed cursor on a link, a
-button, a heading and the head; proves the NEGATIVE on a touch phone and
-a 900px window, since this is desktop-only (`min-width: 1024px`,
-`hover: hover`, `pointer: fine`); and decodes the image to check it is
-inside the 32px band. **A screenshot cannot check any of this** — a
-cursor is drawn by the window server and is not in the page, so no
-automated capture will ever show it. The reader is the only eye on it.
+button, a heading and the head; decodes the image to check it is inside
+the 32px band; and walks a size ladder in both directions — ten desktop
+windows from 1920x1080 down to 360x700, which must all carry the arrow,
+then a phone, a phone sideways and an iPad both ways up, which must all
+come back bare. That ladder is the proof the query does not depend on
+width, and it is the check to re-run if this is ever touched. **A
+screenshot cannot check any of this** — a cursor is drawn by the window
+server and is not in the page, so no automated capture will ever show it.
+The reader is the only eye on it.
 
 ## A fixed-size mark beside a scaling layout always collides eventually
 

@@ -99,19 +99,39 @@ else {
     fail(`${size[0]}x${size[1]} is over ${SAFE}: Chrome will hide it near its own UI`);
 }
 
-/* And nowhere a pointer cannot go. */
-for (const [label, opts] of [
-  ["phone 390x844 (touch)", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
-  ["narrow window 900x900", { viewport: { width: 900, height: 900 } }],
-]) {
+/* AT EVERY SIZE ON A DESKTOP, AND AT NO SIZE ON A TOUCH DEVICE.
+   Noah, 2026-12-13: "make sure that desktop at any size always has the
+   cursor while viewing this on a mobile device will never use the cursor."
+   The query asks about the primary INPUT, so the ladder below is the proof
+   that it does not ask about the width: the same machine from a full screen
+   down to a window narrower than a phone, and then touch devices up to an
+   iPad in landscape, which is 1366 wide and must still come back bare. */
+async function cursorIn(label, opts) {
   const c = await browser.newContext(opts);
   const p2 = await c.newPage();
   await p2.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-  await p2.waitForTimeout(1200);
+  await p2.waitForTimeout(900);
   const v = await p2.evaluate(() => getComputedStyle(document.documentElement).cursor);
-  console.log(`${label}\n   html                   ${v}`);
-  if (v.includes("arrow-red")) fail(`${label} should not have a custom cursor`);
   await c.close();
+  console.log(`   ${label.padEnd(26)} ${v.includes("arrow-red") ? "the clay arrow" : v}`);
+  return v.includes("arrow-red");
+}
+
+console.log("a desktop, window by window");
+for (const [w, h] of [[1920,1080],[1512,900],[1280,800],[1100,800],[1024,768],[900,900],[767,700],[600,700],[480,700],[360,700]]) {
+  if (!await cursorIn(`${w}x${h}`, { viewport: { width: w, height: h } }))
+    fail(`a desktop window at ${w}x${h} has no clay cursor`);
+}
+
+console.log("a touch device, which never has one");
+for (const [label, w, h] of [
+  ["phone 390x844", 390, 844],
+  ["phone sideways 844x390", 844, 390],
+  ["tablet 1024x1366", 1024, 1366],
+  ["tablet sideways 1366x1024", 1366, 1024],
+]) {
+  if (await cursorIn(label, { viewport: { width: w, height: h }, hasTouch: true, isMobile: true }))
+    fail(`${label} should not have a custom cursor`);
 }
 
 await browser.close();

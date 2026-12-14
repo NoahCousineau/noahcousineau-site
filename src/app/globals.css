@@ -245,8 +245,8 @@ html {
  * assigned from JS mid-drag in RagdollHead. An important author
  * declaration is the one thing that beats all four, including an inline
  * style, and it means no component has to be edited to stop claiming a
- * cursor it no longer owns — so below 1024, where this block does not
- * apply, the grab hand is exactly as it was.
+ * cursor it no longer owns. On a touch device, where this block does not
+ * apply, every one of those four is exactly as it was.
  *
  * NOT ONE EXCEPTION, including the text caret. Noah, asked to be exact
  * about it: "always make the cursor on desktop the clay cursor, never a
@@ -257,11 +257,27 @@ html {
  * cursor: auto !important }` and it has to carry `!important` too, or it
  * loses to the line above.
  *
- * DESKTOP ONLY, and checked three ways: a mouse (`pointer: fine`), a
- * device that can hover, and a window at least 1024 wide. A touch screen
- * has no cursor to style at all.
+ * DESKTOP IS AN INPUT DEVICE, NOT A WIDTH. 2026-12-13, Noah: "I tried
+ * shrinking the screen and the red cursor is no longer visible when on
+ * smaller sizes while I'm on desktop... make sure that desktop at any size
+ * always has the cursor while viewing this on a mobile device will never
+ * use the cursor." The `min-width: 1024px` this block started with was
+ * answering the wrong question: a laptop with its window dragged narrow is
+ * still a laptop with a mouse in it, and it lost the cursor at 1023px.
+ * Nothing about a window's width says whether there is a pointer on the
+ * screen.
+ *
+ * `hover: hover` and `pointer: fine` ask about the PRIMARY input directly,
+ * which is the only pair that answers it at any size. A mouse or trackpad
+ * is fine and hovers; a finger is coarse and cannot hover, so a phone and
+ * a tablet both fall out of the block whatever their width — an iPad in
+ * landscape is 1024 wide and was previously INSIDE the old query, which is
+ * the same bug pointing the other way. Note `any-hover`/`any-pointer`
+ * would be wrong here: those are true of a phone with a mouse paired to
+ * it, and they ask about any attached device rather than the one actually
+ * driving the page.
  */
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) {
   * {
     cursor: url("/assets/cursor/arrow-red-32.png") 1 0, auto !important;
   }
