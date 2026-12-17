@@ -99,6 +99,18 @@ export type MediaRow = {
   /** True for rows of separate "poster" cells that need a visible gap +
    * hairline between them, per the artboard (e.g. the 4-up campaign row). */
   gapped?: boolean;
+  /** Draw the hairline divider between this row's cells. Default true.
+   *
+   *  2026-12-16, Noah, of the two pink inserts under the "best brunch"
+   *  zine: "let's NOT have a vertical line in between the pink insert,
+   *  it's a bit redundant." They are two sheets of flat magenta with a
+   *  white gap down the middle — the gap already divides them, and a rule
+   *  inside it is a line drawn on a line. Set `"seam": false` on the row.
+   *
+   *  A row flag and not a cell one: a divider belongs to the pair either
+   *  side of it, so there is no sensible answer for "off on this cell and
+   *  on for its neighbour". Honoured by gapped and plain rows alike. */
+  seam?: boolean;
   /** Reclaim most of the phone grid margin for this row, so its media runs
    *  nearer the edges of the screen. 2026-08-29, Noah, on the Cultural
    *  Olympiad: "work to increase the poster size on the mobile version."
@@ -802,11 +814,32 @@ export function ProjectGroup({
                         <Cell cell={cell} aspect={row.aspect} slug={slug} bgColor={bgColor} groupAlt={imageAlt} sizes={cellSizes(row, cell)} />
                         {/* Hairline seam centered in the gap to the right of
                             every cell but the last — matches the artboard's
-                            thin black divider sitting inside the white gap. */}
-                        {j < row.cells.length - 1 && (
+                            thin black divider sitting inside the white gap.
+
+                            IT RUNS THE WHOLE HEIGHT OF THE ROW, PADDING AND
+                            ALL (2026-12-16). Noah: "Make sure that these
+                            extend to the horizontal lines. Right now they
+                            stop where the zine spreads stop." They did: this
+                            box is the picture, and a gapped row holds the
+                            picture GAP_UNITS clear of the rule above and the
+                            rule below, so a `top-0 h-full` seam finished 38px
+                            short at each end on a 1512 window and read as a
+                            floating tick rather than a grid line.
+
+                            So it reaches back out by exactly the padding it
+                            is sitting inside — the row's own `paddingTop` and
+                            `paddingBottom` a few lines up, which is what puts
+                            its ends ON the two rules rather than near them.
+                            One number, GAP_UNITS, spends itself three ways
+                            here (the padding, the gutter, this overhang), and
+                            that is deliberate: they are the same measure off
+                            the artboard and must move together. */}
+                        {j < row.cells.length - 1 && row.seam !== false && (
                           <div
-                            className="js-cell-seam absolute top-0 h-full"
+                            className="js-cell-seam absolute"
                             style={{
+                              top: `calc(var(--u) * -${GAP_UNITS})`,
+                              height: `calc(100% + var(--u) * ${GAP_UNITS * 2})`,
                               right: `calc(calc(var(--u) * -${GAP_UNITS / 2}) - calc(${RULE_WEIGHT_CSS} / 2))`,
                               width: RULE_WEIGHT_CSS,
                               background: "var(--color-ink)",
@@ -826,7 +859,7 @@ export function ProjectGroup({
                   {row.cells.map((cell, j) => (
                     <div key={j} className="relative overflow-hidden">
                       <Cell cell={cell} aspect={row.aspect} slug={slug} bgColor={bgColor} groupAlt={imageAlt} sizes={cellSizes(row, cell)} />
-                      {j > 0 && (
+                      {j > 0 && row.seam !== false && (
                         <div
                           /* ABOVE THE MEDIA, EXPLICITLY (2026-11-27). Noah,
                              on the Sprouts row: "The video is still showing

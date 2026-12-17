@@ -92,6 +92,23 @@ needed to clip anything. A plain row's seam sits at `left: 0` inside the
 cell and is unaffected, which is why break bread's lines were there the
 whole time and the new section's were not.
 
+**It also has to be as tall as the ROW, not as tall as the picture.** A
+gapped row holds its pictures GAP_UNITS clear of the rule above and below,
+so a `top-0 h-full` seam stops 38px short at each end on a 1512 window and
+reads as a floating tick. It reaches back out by exactly that padding —
+`top: -48u`, `height: 100% + 96u` — which lands its ends ON both rules:
+measured 0.0px of gap at each end. GAP_UNITS is now spent three ways in
+one row (the padding, the gutter, this overhang) and they are the same
+artboard measure, so they move together.
+
+**A row can turn its dividers off** with `"seam": false`, honoured by
+gapped and plain rows alike. The pink inserts under the zine are two
+sheets of flat magenta with a white gap down the middle — Noah: "it's a
+bit redundant" — and he is right: the gap already divides them, so a rule
+inside it is a line drawn on a line. It is a ROW flag, because a divider
+belongs to the pair either side of it and "off on this cell, on for its
+neighbour" has no sensible answer.
+
 ### Drop shadows on images
 
 Use `shadow: true` on a cell + `fit: true` (not `scale`) so the shadow is

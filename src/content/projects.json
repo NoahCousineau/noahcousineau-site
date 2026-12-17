@@ -667,6 +667,7 @@
             {
               "aspect": "1/1",
               "gapped": true,
+              "seam": false,
               "cells": [
                 {
                   "type": "image",

@@ -24,6 +24,9 @@ export type ProjectMediaRow = {
   cells: ProjectMediaCell[];
   aspect?: string;
   gapped?: boolean;
+  /** Draw the hairline divider between this row's cells. Default true.
+   *  See MediaRow.seam in ProjectGroup for why it is a row flag. */
+  seam?: boolean;
 };
 
 export type ProjectGroupData = {
