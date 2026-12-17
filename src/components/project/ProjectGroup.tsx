@@ -375,12 +375,64 @@ function ScaledMedia({ scale, bgColor, phoneUnscaled, children }: { scale?: numb
  *
  * Rounded up, and widened by a `scale` over 100 since a scaled cell draws
  * larger than its column: under-asking shows as a soft image, over-asking
- * only costs bytes. */
+ * only costs bytes.
+ *
+ * TWO THINGS IT WAS NOT COUNTING (2026-12-16), both found by weighing the
+ * page rather than reading it. Noah: "make sure that images are still high
+ * quality but aren't making the site slower with their image size."
+ *
+ * 1. A GAPPED ROW IS NARROWER THAN ITS CONTENT BOX. It spends GAP_UNITS on
+ *    each side and another between every pair of cells, so a two-up gapped
+ *    cell is 710 units wide, not 782 — 37vw, not 41. An 11% over-ask sounds
+ *    harmless and is not, because `sizes` does not buy pixels, it picks a
+ *    RUNG: 41vw on a retina 1512 window asks for 1240 CSS px, which is 2480
+ *    device px, which clears the 1200 rung and takes the 1920. Measured on
+ *    the live page, the four spreads and the two inserts all came down at
+ *    w=1920 to be painted 526 CSS px wide.
+ *
+ * 2. AN `objectFit: "contain"` CELL PAINTS LESS THAN ITS BOX. The zine's
+ *    9-10 spread sits in a box the full width of its row and fills about
+ *    half of it; the element's width is not what a reader sees. Where the
+ *    cell declares its own `w`/`h` (which the renderer otherwise only uses
+ *    when a row has no aspect of its own) the shortfall is exactly
+ *    media-aspect / row-aspect, so it is computed rather than guessed. That
+ *    one was asking w=2560 — the whole 2000px source — for 559 CSS px of
+ *    picture.
+ *
+ * Both only ever make the number SMALLER, and both leave the rung above the
+ * cell's real need: 38vw on a retina 1512 is 1148 device px against the
+ * 1200 that gets fetched. Nothing is softer than it was. */
+const CONTENT_VW = 82; // the grid's content box, 1564 of 1920 units
+const GAP_VW = (GAP_UNITS / 1920) * 100;
+function ratio(aspect: string): number {
+  const [w, h] = aspect.split("/").map(Number);
+  return h ? w / h : 0;
+}
 function cellSizes(row: MediaRow, cell: MediaCell): string {
   const weight = (c: MediaCell) => ("colWidth" in c && c.colWidth != null ? c.colWidth : 1);
   const total = row.cells.reduce((a, c) => a + weight(c), 0) || 1;
   const zoom = "scale" in cell && cell.scale ? Math.max(1, cell.scale / 100) : 1;
-  const desktop = Math.min(100, Math.ceil((82 * weight(cell) * zoom) / total));
+  const rowVw = row.gapped
+    ? CONTENT_VW - GAP_VW * (2 + row.cells.length - 1)
+    : CONTENT_VW;
+  let cellVw = (rowVw * weight(cell)) / total;
+  if (
+    "objectFit" in cell &&
+    cell.objectFit === "contain" &&
+    "w" in cell &&
+    cell.w &&
+    cell.h &&
+    row.aspect
+  ) {
+    const box = ratio(row.aspect);
+    const media = cell.w / cell.h;
+    if (box > media && media > 0) cellVw *= media / box;
+  }
+  const desktop = Math.min(100, Math.ceil(cellVw * zoom));
+  /* The phone keeps the full content width: a collapsed row is one column,
+     and the one cell here that paints narrower than its box on a desktop
+     carries `phoneAspect`, which gives it the media's own shape and so the
+     whole column. */
   const phone = Math.min(100, Math.ceil(75 * zoom));
   return `(max-width: 767px) ${phone}vw, ${desktop}vw`;
 }

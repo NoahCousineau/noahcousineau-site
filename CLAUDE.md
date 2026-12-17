@@ -101,6 +101,45 @@ measured 0.0px of gap at each end. GAP_UNITS is now spent three ways in
 one row (the padding, the gutter, this overhang) and they are the same
 artboard measure, so they move together.
 
+### `sizes` buys a RUNG, not a width
+
+`cellSizes` writes the `sizes` attribute, and the browser turns it into a
+device-pixel figure and picks the first rung at or above it — [640, 750,
+828, 1080, 1200, 1920] for a `fit` cell (`optimised()`), Next's own
+deviceSizes up to 2560 for everything else. So an over-ask does not cost a
+little, it costs a whole rung. Two cases were over-asking, both found by
+weighing the page:
+
+- **A gapped row is narrower than its content box** by `GAP_UNITS` a side
+  plus one per seam, so its two-up cell is 710 units and not 782 — 37vw,
+  not 41. On a retina 1512 window that 11% was the difference between the
+  1200 rung and the 1920: six pictures came down at w=1920 to be painted
+  526 CSS px wide.
+- **An `objectFit: "contain"` cell paints less than its box.** Give such a
+  cell its own `w`/`h` and the shortfall is exactly media-aspect over
+  row-aspect, computed rather than guessed. The zine's 9-10 spread was
+  asking w=2560 — the whole 2000px source — for 559 CSS px of picture.
+
+Both only ever shrink the number, and both stay above the cell's real
+need: 38vw on a retina 1512 is 1148 device px against the 1200 that gets
+fetched. Proof that nothing got softer, rather than an argument that it
+could not have: the w=1920 and w=1200 variants of one spread, each
+resampled to the 1052 device px it is actually painted at, differ by a
+**mean of 1.96 of 255**, and the densest block of 6pt names in the two is
+indistinguishable.
+
+**Check the blast radius by diffing the attribute itself.** Every project
+page's `sizes` strings were compared against the live site before and
+after: five pages byte-identical, and on Corita exactly seven cells moved
+(six 41vw -> 38vw, one 82vw -> 38vw). That is a cheaper and more certain
+answer than reasoning about which rows take which branch.
+
+**A rung is not the only thing in the bytes.** `/_next/image` serves the
+ORIGINAL file untouched when the rung is close to the source width — w=1920
+off a 2000px source came back at exactly the source's 472,630 bytes —
+which is why the same picture can get *larger* one rung up and why these
+numbers have to be measured per file rather than reasoned about.
+
 **A row can turn its dividers off** with `"seam": false`, honoured by
 gapped and plain rows alike. The pink inserts under the zine are two
 sheets of flat magenta with a white gap down the middle — Noah: "it's a

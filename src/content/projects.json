@@ -660,7 +660,9 @@
                 {
                   "type": "image",
                   "file": "corita-art-center_25_best-brunch-spread-9-10.webp",
-                  "objectFit": "contain"
+                  "objectFit": "contain",
+                  "w": 2000,
+                  "h": 1425
                 }
               ]
             },
