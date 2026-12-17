@@ -18,9 +18,37 @@ codebase. When asked to resize/reposition something, convert to this unit
 system rather than using raw pixels.
 
 Key constants in `ProjectGroup.tsx`:
-- `GRID_MARGIN_UNITS = 40` — left/right page margin for project grids.
-- `GAP_UNITS = 48` — gap width in "gapped" rows (poster-style rows).
+- The grid's left/right page margin is `--grid-margin` in globals.css —
+  **178** units on a desktop, 225 on a phone. (This line used to say
+  `GRID_MARGIN_UNITS = 40`, which was wrong by a factor of four and sent a
+  centred-cell calculation 100px off before it was checked on the page. The
+  constant moved into CSS so a media query could change it; the number it
+  carried was 178, and the comment at ProjectGroup.tsx:164 still says so.)
+- `GAP_UNITS = 48` — gap width in "gapped" rows (poster-style rows), used
+  as BOTH the padding round the row and the gutter between its cells.
 - `IMAGE_QUALITY = 100` — next/image quality param used site-wide.
+
+### A single cell centred at one column's width
+
+The "Best Brunch" zine's 9-10 spread sits alone, centred, exactly as wide
+as a cell in the two-up rows above it. There is no "half width" flag and
+none is needed — the row's own aspect does it:
+
+    content   1920 - 2x178            = 1564u
+    gapped    1564 - 2x48             = 1468u   (the row's inner width)
+    one cell  (1468 - 48) / 2         =  710u
+    its height at that width          =  505.875u for a 2000x1425 picture
+    the row   aspect 1468/505.875 + objectFit "contain"
+
+`contain` then fits the picture by HEIGHT and centres it in a box the full
+width of the row. Measured on the built page at 1512: 559.0px against the
+two-up cells' 559.1, centred on the grid's own centre to within 0.1px.
+
+**Such a row needs `phoneAspect` or it halves itself on a phone.** A phone
+collapses every row to one column but keeps the row's aspect, so `contain`
+goes on fitting the picture to a 2.9:1 box and paints it half the width of
+every other picture in the section. `phoneAspect: "2000/1425"` — the
+media's own shape — is what makes it fill the column like its neighbours.
 
 ## Project grid content model (`projects.json`)
 
