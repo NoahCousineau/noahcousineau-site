@@ -775,7 +775,30 @@ export function ProjectGroup({
                     }}
                   >
                     {row.cells.map((cell, j) => (
-                      <div key={j} className="relative overflow-hidden">
+                      /* NO `overflow-hidden` HERE, and that is the whole
+                         reason the seam below is visible (2026-12-16).
+
+                         Noah, of the "best brunch" spreads: "let's make sure
+                         that the spreads have a vertical grid line dividing
+                         them, just like we see in the 'break bread'
+                         project." They had one in the DOM the entire time.
+                         A gapped row's seam is positioned INTO the gutter —
+                         `right: -24u - rule/2`, i.e. 15.8px past this box's
+                         own right edge on a 1512 window — so a wrapper that
+                         clipped its overflow clipped the one thing it was
+                         holding that was meant to stick out. Measured on the
+                         live page before the fix: the cell ended at 737.1,
+                         the seam started at 752.8, and the gutter was 38px
+                         of unbroken white.
+
+                         The media is clipped either way: Cell's own root div
+                         carries `overflow-hidden` in all three of its
+                         branches, which is what crops a `scale` over 100. So
+                         this class was doing nothing but hiding the divider.
+                         The plain row below keeps its `overflow-hidden`,
+                         since its seam sits at `left: 0` INSIDE the cell and
+                         has nothing to escape. */
+                      <div key={j} className="relative">
                         <Cell cell={cell} aspect={row.aspect} slug={slug} bgColor={bgColor} groupAlt={imageAlt} sizes={cellSizes(row, cell)} />
                         {/* Hairline seam centered in the gap to the right of
                             every cell but the last — matches the artboard's

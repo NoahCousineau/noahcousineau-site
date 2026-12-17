@@ -81,6 +81,17 @@ between cells over a CSS `border-left` on the second cell — a border steals
 a few px of that cell's width from the grid track and reintroduces the
 mismatch this fix is trying to solve.
 
+**And then do not clip it.** A GAPPED row's divider is positioned out into
+the gutter — `right: -24u - rule/2`, 15.8px past its own cell on a 1512
+window — so an `overflow-hidden` on the wrapper holding it deletes it
+silently. That is exactly what happened: the gapped rows shipped with a
+seam in the DOM, at the right width, in the right colour, and 38px of
+unbroken white where a reader was looking for it. The media is clipped by
+`Cell`'s own root div in all three of its branches, so the wrapper never
+needed to clip anything. A plain row's seam sits at `left: 0` inside the
+cell and is unaffected, which is why break bread's lines were there the
+whole time and the new section's were not.
+
 ### Drop shadows on images
 
 Use `shadow: true` on a cell + `fit: true` (not `scale`) so the shadow is

@@ -602,7 +602,7 @@
           "imageAlt": "A spread from the break bread benefit-dinner zine for the Corita Art Center"
         },
         {
-          "descriptor": "\"Best Brunch\" Zine",
+          "descriptor": "\"best brunch\" Zine and Insert",
           "rows": [
             {
               "cells": [
@@ -610,7 +610,7 @@
                   "type": "image",
                   "file": "corita-art-center_19_best-brunch-cover.webp",
                   "fit": true,
-                  "alt": "The cover of the Best Brunch zine for the Corita Art Center's benefit brunch, photographed in a bed of flowers"
+                  "alt": "The cover of the best brunch zine for the Corita Art Center's benefit brunch, photographed in a bed of flowers"
                 }
               ]
             },
@@ -620,7 +620,7 @@
                   "type": "image",
                   "file": "corita-art-center_20_best-brunch-back-cover.webp",
                   "fit": true,
-                  "alt": "The back cover of the Best Brunch zine, pastries drawn as flowers, in the same bed of flowers"
+                  "alt": "The back cover of the best brunch zine, pastries drawn as flowers, in the same bed of flowers"
                 }
               ]
             },
@@ -670,18 +670,18 @@
               "cells": [
                 {
                   "type": "image",
-                  "file": "corita-art-center_26_best-brunch-insert-qr.png",
-                  "alt": "A pink insert from the Best Brunch zine: a flower holding a QR code, reading scan the QR code to donate now"
+                  "file": "corita-art-center_27_best-brunch-insert-give-bread.webp",
+                  "alt": "A pink insert from the best brunch zine listing the give bread donation tiers"
                 },
                 {
                   "type": "image",
-                  "file": "corita-art-center_27_best-brunch-insert-give-bread.webp",
-                  "alt": "A pink insert from the Best Brunch zine listing the give bread donation tiers"
+                  "file": "corita-art-center_26_best-brunch-insert-qr.png",
+                  "alt": "A pink insert from the best brunch zine: a flower holding a QR code, reading scan the QR code to donate now"
                 }
               ]
             }
           ],
-          "imageAlt": "A spread from the Best Brunch benefit-brunch zine for the Corita Art Center"
+          "imageAlt": "A spread from the best brunch benefit-brunch zine for the Corita Art Center"
         },
         {
           "descriptor": "Social Media",
