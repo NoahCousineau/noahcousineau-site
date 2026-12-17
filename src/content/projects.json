@@ -602,6 +602,88 @@
           "imageAlt": "A spread from the break bread benefit-dinner zine for the Corita Art Center"
         },
         {
+          "descriptor": "\"Best Brunch\" Zine",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "type": "image",
+                  "file": "corita-art-center_19_best-brunch-cover.webp",
+                  "fit": true,
+                  "alt": "The cover of the Best Brunch zine for the Corita Art Center's benefit brunch, photographed in a bed of flowers"
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "type": "image",
+                  "file": "corita-art-center_20_best-brunch-back-cover.webp",
+                  "fit": true,
+                  "alt": "The back cover of the Best Brunch zine, pastries drawn as flowers, in the same bed of flowers"
+                }
+              ]
+            },
+            {
+              "aspect": "2000/1425",
+              "gapped": true,
+              "cells": [
+                {
+                  "type": "image",
+                  "file": "corita-art-center_21_best-brunch-spread-1-2.webp"
+                },
+                {
+                  "type": "image",
+                  "file": "corita-art-center_22_best-brunch-spread-3-4.webp"
+                }
+              ]
+            },
+            {
+              "aspect": "2000/1425",
+              "gapped": true,
+              "cells": [
+                {
+                  "type": "image",
+                  "file": "corita-art-center_23_best-brunch-spread-5-6.webp"
+                },
+                {
+                  "type": "image",
+                  "file": "corita-art-center_24_best-brunch-spread-7-8.webp"
+                }
+              ]
+            },
+            {
+              "aspect": "1468/505.875",
+              "phoneAspect": "2000/1425",
+              "gapped": true,
+              "cells": [
+                {
+                  "type": "image",
+                  "file": "corita-art-center_25_best-brunch-spread-9-10.webp",
+                  "objectFit": "contain"
+                }
+              ]
+            },
+            {
+              "aspect": "1/1",
+              "gapped": true,
+              "cells": [
+                {
+                  "type": "image",
+                  "file": "corita-art-center_26_best-brunch-insert-qr.png",
+                  "alt": "A pink insert from the Best Brunch zine: a flower holding a QR code, reading scan the QR code to donate now"
+                },
+                {
+                  "type": "image",
+                  "file": "corita-art-center_27_best-brunch-insert-give-bread.webp",
+                  "alt": "A pink insert from the Best Brunch zine listing the give bread donation tiers"
+                }
+              ]
+            }
+          ],
+          "imageAlt": "A spread from the Best Brunch benefit-brunch zine for the Corita Art Center"
+        },
+        {
           "descriptor": "Social Media",
           "rows": [
             {
